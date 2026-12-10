@@ -1,0 +1,143 @@
+{
+  "_說明": "模板與磚沒有政府公布的單價（工程會大宗資材只有砂石、混凝土、鋼筋、H 型鋼、瀝青），所以用這裡的基準價 × 主計總處營造工程物價指數「普通模板」「瓦片及紅磚」個別項目指數，每月自動調整（指數找不到時用所屬中分類）。基準價取自工程會公共工程價格資料庫或市場行情，有更好的單價時改 price 和 base_period 即可。",
+  "formwork": {
+    "price": 546,
+    "price_note": "普通模板（含組立、拆除）NT$ 546 / m²；資料來源：工程會公共工程價格資料庫「普通模板」0311010002，北部地區預算價格平均（決標日 114/10～115/11）",
+    "slab_thickness_cm": 15,
+    "slab_note": "梁側模扣掉樓板厚度（被板蓋住的那段不用模板）",
+    "fallback_ratio": {
+      "beams": 9,
+      "columns": 7,
+      "floors": 6.7,
+      "walls": 13
+    },
+    "fallback_note": "沒有類型尺寸也沒有面積時，用每 m³ 混凝土的模板面積經驗值估算（m²/m³）",
+    "base_period": "2026-10",
+    "carbon": {
+      "per_m2": 1.0,
+      "note": "模板 1.00 kgCO₂e / m²（建研所 LEBR 2025 年版附錄一 P-LCC 2022「木模板（1.5cm）」）"
+    }
+  },
+  "brick": {
+    "half": {
+      "label": "1/2B（12 cm）",
+      "pieces": 64,
+      "mortar_m3": 0.027,
+      "price_m2": 1125,
+      "pcces": "0421100202"
+    },
+    "full": {
+      "label": "1B（24 cm）",
+      "pieces": 128,
+      "mortar_m3": 0.06,
+      "price_m2": 1700,
+      "pcces": "0421100302"
+    },
+    "full_from_cm": 20,
+    "loss_rate": 0.05,
+    "brick_price": 15,
+    "mortar_price": 3040,
+    "labor_per_m2": 0,
+    "price_note": "砌紅磚（連工帶料，含砂漿、損耗）1/2B NT$ 1,125 / m²、1B NT$ 1,700 / m²；資料來源：工程會公共工程價格資料庫「砌紅磚」0421100202、0421100302，北部地區預算價格平均",
+    "price_sources": [
+      "工程會公共工程價格資料庫 第 04211 章 砌紅磚（pcic.pcc.gov.tw）"
+    ],
+    "price_compare": "參考：工程會同資料庫「水泥砂漿 1:3 連工帶料」0406130103 北部預算價 NT$ 3,040 / m³",
+    "base_period": "2026-10",
+    "carbon": {
+      "per_piece": 0.45,
+      "mortar_per_m3": 452.5,
+      "note": "紅磚 0.45 kgCO₂e / 塊（LEBR 2025 年版 P-LCC「紅磚（20*9.5*5cm）」）、1:3 水泥砂漿 452.5 kgCO₂e / m³（由「1:3 水泥砂漿粉刷 2cm 厚」9.05 kgCO₂e/m² 換算）"
+    }
+  },
+  "greening": {
+    "default": "lawn",
+    "items": [
+      {
+        "key": "sedum",
+        "label": "佛甲草薄層",
+        "keywords": [
+          "薄層",
+          "佛甲草",
+          "sedum"
+        ],
+        "price": 2185,
+        "basis": "薄層種植區約 1,278 元/m²（新北市政府環保局《參與式屋頂農場技術手冊》）＋阻根防水 907 元/m²（PRO360 阻根膜 $3,000～15,000/坪取低值）"
+      },
+      {
+        "key": "lawn",
+        "label": "草坪",
+        "keywords": [
+          "草坪",
+          "草皮",
+          "lawn"
+        ],
+        "price": 3327,
+        "basis": "園藝施工 2,420 元/m²（PRO360 園藝施工 $8,000～15,000/坪取低值）＋阻根防水 907 元/m²"
+      },
+      {
+        "key": "shrub",
+        "label": "灌木花台",
+        "keywords": [
+          "灌木",
+          "花台",
+          "shrub"
+        ],
+        "price": 3327,
+        "basis": "園藝施工 2,420 元/m²（同上）＋阻根防水 907 元/m²"
+      },
+      {
+        "key": "deck",
+        "label": "木平台",
+        "keywords": [
+          "木平台",
+          "塑木",
+          "棧板",
+          "deck"
+        ],
+        "price": 3630,
+        "basis": "戶外塑木地板含架高、施工 $12,000～15,000/坪取低值（PRO360，2025-06）"
+      },
+      {
+        "key": "paving",
+        "label": "透水步道",
+        "keywords": [
+          "步道",
+          "透水磚",
+          "paving"
+        ],
+        "price": 1059,
+        "basis": "透水磚連工帶料 $3,500～6,000/坪取低值（PRO360，2026-09）"
+      }
+    ],
+    "price_note": "綠化單價：佛甲草薄層 = 薄層種植區 1,278 元/m²（新北市環保局屋頂農場技術手冊）＋阻根防水 907 元/m²；草坪、灌木花台 = 園藝施工 2,420 元/m²＋阻根防水；木平台 3,630 元/m²、透水步道 1,059 元/m²（PRO360 報價彙整取低值）",
+    "price_sources": [
+      "https://www.epd.ntpc.gov.tw/UploadFile/DownloadArea/20251015172945191654.pdf",
+      "https://www.pro360.com.tw/guide/rooftop_garden_cost_detached_house",
+      "https://www.pro360.com.tw/price/landscape_architcet",
+      "https://www.pro360.com.tw/price/wood_plastic_floor",
+      "https://www.pro360.com.tw/guide/drainage_system"
+    ],
+    "base_period": "2026-09"
+  },
+  "solar": {
+    "panel_w": 590,
+    "cost_per_kwp": 38800,
+    "kwh_per_kwp": 1250,
+    "fit": 4.0459,
+    "grid_ef": 0.467,
+    "keywords": [
+      "太陽能",
+      "光電",
+      "PV",
+      "solar"
+    ],
+    "price_note": "計算方式：片數 × 590 W × 期初設置成本 38,800 元/kWp；每 kWp 年售電量 1,250 度（皆為經濟部能源署 115 年度躉購費率審定會屋頂型 50~100 kW 第一期參數），售電依 115 年度屋頂型躉購費率（50~100 kW）4.0459 元/度，減碳依 114 年度電力排碳係數 0.467 kgCO₂e/度",
+    "price_sources": [
+      "經濟部能源署 115 年度再生能源電能躉購費率審定會「太陽光電分組」第 3 次會議紀錄（期初設置成本、年售電量）",
+      "經濟部能源署 115 年度再生能源電能躉購費率",
+      "經濟部能源署 114 年度電力排碳係數",
+      "Autodesk Forma 太陽能分析（排板位置）"
+    ]
+  }
+}

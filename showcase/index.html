@@ -1,0 +1,1634 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>選手大樓 成果展示</title>
+<meta name="description" content="校園技能選手訓練大樓 BIM 專題：基地分析與 BIM 成本自動估算的互動展示">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@300;400;500;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#ebebe7; --bg-rgb:235,235,231; --ink:#1c1c1a; --ink-2:#4a4a46; --muted:#85857e; --line:#cfcfc8;
+  --chip:#ffffffcc; --chip-line:#d6d6cf; --accent:#d9902b; --accent-soft:#f3dfbf; --green:#6f9a4c; --blue:#3f6fa8; --red:#c4553b;
+  --mono:'IBM Plex Mono',ui-monospace,Menlo,Consolas,monospace;
+  --sans:'Noto Sans TC','PingFang TC','Microsoft JhengHei',system-ui,sans-serif;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#16181b; --bg-rgb:22,24,27; --ink:#ecebe6; --ink-2:#c3c2bb; --muted:#8b8a84; --line:#34373c;
+    --chip:#22252acc; --chip-line:#3a3d43; --accent:#f0aa45; --accent-soft:#4a3a22; --green:#8fbf68; --blue:#7aa6dd; --red:#e07a5f;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#16181b; --bg-rgb:22,24,27; --ink:#ecebe6; --ink-2:#c3c2bb; --muted:#8b8a84; --line:#34373c;
+  --chip:#22252acc; --chip-line:#3a3d43; --accent:#f0aa45; --accent-soft:#4a3a22; --green:#8fbf68; --blue:#7aa6dd; --red:#e07a5f;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--ink);font-family:var(--sans);-webkit-font-smoothing:antialiased}
+button{font:inherit;color:inherit}
+#stage{position:fixed;inset:0}
+#stage canvas{display:block;touch-action:none}
+#labels{position:fixed;inset:0;pointer-events:none}
+.lbl{font:500 12px/1.3 var(--sans);color:var(--ink);background:var(--chip);border:1px solid var(--chip-line);padding:3px 8px;border-radius:3px;white-space:nowrap;backdrop-filter:blur(4px);transition:opacity .4s}
+.lbl.big{font-size:13px;padding:6px 10px;text-align:center}
+.lbl.big b{display:block;font-size:15px}
+.lbl.win{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
+.lbl small{color:var(--muted);font-family:var(--mono);font-size:11px}
+.lbl.flow{border-color:var(--accent);color:var(--accent);font-weight:600}
+.lbl.flow small{color:var(--ink-2);font-weight:400}
+.lbl.flow.calm{border-color:var(--green);color:var(--green)}
+.lbl.route{border-color:var(--blue);color:var(--blue);font-weight:600;text-align:center}
+.lbl.route small{color:var(--ink-2);font-weight:400}
+.lbl.route.green{border-color:var(--green);color:var(--green)}
+.lbl.route.warm{border-color:var(--accent);color:var(--accent)}
+.lbl.dim{background:transparent;border:none;font-family:var(--mono);font-size:12px;color:var(--ink-2);backdrop-filter:none;text-shadow:0 0 4px rgba(var(--bg-rgb),.9)}
+
+/* left fade + panel */
+#fade{position:fixed;inset:0 auto 0 0;width:min(62vw,820px);pointer-events:none;
+  background:linear-gradient(90deg,rgba(var(--bg-rgb),.97) 0%,rgba(var(--bg-rgb),.9) 45%,rgba(var(--bg-rgb),0) 100%)}
+header{position:fixed;top:0;left:0;right:0;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:22px 40px 0 64px;pointer-events:none}
+.brand{font-size:14px;letter-spacing:.04em;display:flex;flex-direction:column;gap:3px;pointer-events:auto;text-shadow:0 0 6px rgba(var(--bg-rgb),.9)}
+.brand b{font-weight:700;font-size:15px}
+.brand span{color:var(--ink-2);font-size:13.5px}
+.ctrls{display:flex;gap:6px;pointer-events:auto}
+.ctrls button{background:var(--chip);border:1px solid var(--chip-line);padding:7px 13px;font-size:13px;border-radius:3px;cursor:pointer;backdrop-filter:blur(4px)}
+.ctrls button[aria-pressed="true"]{border-color:var(--accent);color:var(--accent)}
+.ctrls button:hover{border-color:var(--ink-2)}
+
+#panel{position:fixed;left:64px;top:104px;bottom:104px;width:min(460px,38vw);overflow-y:auto;scrollbar-width:none;padding-right:8px}
+#panel::-webkit-scrollbar{display:none}
+.slide{animation:rise .7s cubic-bezier(.2,.7,.2,1) both}
+@keyframes rise{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+.eyebrow{display:flex;align-items:center;gap:10px;font-size:13px;color:var(--ink-2);margin-bottom:14px}
+.eyebrow .no{background:var(--ink);color:var(--bg);font-family:var(--mono);font-size:12px;padding:3px 8px;border-radius:2px}
+h1{font-weight:300;font-size:clamp(44px,5.4vw,76px);line-height:1.12;margin:0 0 18px;letter-spacing:.02em}
+h2{font-weight:300;font-size:clamp(32px,3.4vw,48px);line-height:1.18;margin:0 0 16px;letter-spacing:.02em}
+.lead{font-size:15.5px;line-height:1.95;color:var(--ink);margin:0 0 6px}
+.lead em{font-style:normal;color:var(--accent);font-weight:500}
+.sub{font-size:14px;line-height:1.85;color:var(--ink-2);margin:0}
+.rule{height:1px;background:var(--line);margin:22px 0}
+.stats{display:flex;flex-wrap:wrap;gap:22px 40px}
+.stat .v{font-family:var(--mono);font-size:clamp(30px,3vw,42px);line-height:1;letter-spacing:-.01em}
+.stat .v small{font-size:13px;margin-left:3px;color:var(--ink-2)}
+.stat .k{font-size:12.5px;color:var(--muted);margin-top:8px}
+.stat.hl .v{color:var(--accent)}
+.hint{font-size:12.5px;color:var(--muted);margin-top:22px;line-height:1.8}
+.note{font-size:12px;color:var(--muted);line-height:1.7;margin-top:16px}
+.tag{display:inline-block;font-size:11px;padding:1px 6px;border:1px solid var(--line);border-radius:2px;color:var(--muted);margin-left:6px;vertical-align:2px}
+
+/* bars */
+.bars{display:grid;gap:12px;margin-top:4px}
+.bar{display:grid;grid-template-columns:150px 1fr 54px;align-items:center;gap:12px;font-size:13px}
+.bar .t{height:8px;background:var(--line);border-radius:1px;overflow:hidden}
+.bar .t i{display:block;height:100%;background:var(--ink-2);transform-origin:left;animation:grow 1.1s cubic-bezier(.2,.7,.2,1) both}
+.bar.hl .t i{background:var(--accent)}
+.bar .n{font-family:var(--mono);text-align:right}
+@keyframes grow{from{transform:scaleX(0)}}
+/* table */
+table.cmp{width:100%;border-collapse:collapse;font-size:13px}
+table.cmp th,table.cmp td{padding:8px 6px;border-bottom:1px solid var(--line);text-align:right;font-weight:400}
+table.cmp th:first-child,table.cmp td:first-child{text-align:left;color:var(--ink-2)}
+table.cmp thead th{color:var(--muted);font-size:12px}
+table.cmp td{font-family:var(--mono)}
+table.cmp .win{color:var(--accent)}
+/* flow */
+.flow{display:grid;gap:0;margin-top:6px}
+.flow .st{display:grid;grid-template-columns:28px 1fr;gap:12px;position:relative;padding-bottom:16px}
+.flow .st:before{content:"";position:absolute;left:13px;top:24px;bottom:0;width:1px;background:var(--line)}
+.flow .st:last-child:before{display:none}
+.flow .d{width:27px;height:27px;border:1px solid var(--ink-2);border-radius:50%;display:grid;place-items:center;font-family:var(--mono);font-size:12px;background:var(--bg)}
+.flow .st.hl .d{background:var(--accent);border-color:var(--accent);color:#fff}
+.flow b{font-weight:500;font-size:14px}
+.flow p{margin:2px 0 0;font-size:12.5px;color:var(--ink-2);line-height:1.7}
+/* figures */
+.figs{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:4px}
+.figs.one{grid-template-columns:1fr}
+figure{margin:0;cursor:zoom-in}
+figure img{width:100%;display:block;border:1px solid var(--line);aspect-ratio:16/9;object-fit:cover;background:var(--line)}
+.figs.wide img{aspect-ratio:3/1}
+.figs.auto img{aspect-ratio:auto}
+figcaption{font-size:11.5px;color:var(--muted);margin-top:5px}
+.btn{display:inline-flex;align-items:center;gap:8px;margin-top:18px;background:var(--ink);color:var(--bg);border:none;padding:11px 18px;font-size:14px;border-radius:3px;cursor:pointer;text-decoration:none}
+.btn.ghost{background:transparent;color:var(--ink);border:1px solid var(--ink-2)}
+.qrs{display:flex;gap:22px;margin-top:20px;flex-wrap:wrap}
+.qr{display:grid;gap:6px;font-size:12px;color:var(--ink-2);text-align:center}
+.qr div{background:#fff;padding:8px;border:1px solid var(--line);width:132px;height:132px}
+.qr div img,.qr div svg{width:100%;height:100%;display:block}
+.spark{width:100%;height:120px;display:block;overflow:visible}
+.seasons{display:flex;gap:6px;margin:14px 0 4px}.seasons button{font:inherit;font-size:14px;padding:6px 14px;border:1px solid var(--ink-2);background:transparent;color:var(--ink-2);cursor:pointer;border-radius:2px}.seasons button.on{background:var(--ink);color:var(--bg, #fff);border-color:var(--ink)}
+.sunbox{margin:10px 0 6px;padding:12px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}.sunstats{display:flex;gap:28px}.sunstats b{display:block;font:400 30px/1.1 var(--mono);color:var(--ink)}.sunstats b i,.sunstats span i{font-style:normal}.sunstats span{font-size:12px;color:var(--muted)}.sunctl{display:flex;align-items:center;gap:10px;margin-top:10px}.sunctl button{width:34px;height:34px;border-radius:50%;border:1px solid var(--ink-2);background:transparent;color:var(--ink);cursor:pointer;font-size:12px}.sunctl input{flex:1;accent-color:#d9902b}.sunday{font:12px var(--mono);color:var(--ink-2);margin:8px 0 0}.lbl.hour{color:#c47d1e;font-weight:600}.lbl.faint{opacity:.6}.lbl.compass{font-weight:600;color:var(--ink)}
+.timechip{display:inline-block;font-family:var(--mono);font-size:13px;background:var(--accent-soft);color:var(--ink);padding:2px 8px;border-radius:2px;margin-left:6px}
+.legend{display:flex;gap:16px;flex-wrap:wrap;font-size:12px;color:var(--ink-2);margin-top:10px}
+.legend i{display:inline-block;width:10px;height:10px;margin-right:6px;vertical-align:-1px}
+
+/* footer nav */
+#foot{position:fixed;left:0;right:0;bottom:0;padding:0 40px 18px 64px;display:flex;align-items:flex-end;gap:24px}
+#srcnote{position:fixed;left:64px;bottom:76px;font-size:11.5px;color:var(--muted)}
+nav{flex:1;display:flex;border-top:1px solid var(--line);overflow-x:auto;scrollbar-width:none}
+nav::-webkit-scrollbar{display:none}
+nav button{flex:1 0 auto;min-width:64px;background:none;border:none;padding:14px 8px 4px 0;text-align:left;font-size:12px;color:var(--muted);cursor:pointer;position:relative;white-space:nowrap}
+nav button .n{font-family:var(--mono);margin-right:4px}
+nav button.on{color:var(--ink)}
+nav button:before{content:"";position:absolute;left:0;right:10px;top:-1px;height:2px;background:transparent}
+nav button.on:before{background:var(--ink)}
+nav button .pg{position:absolute;left:0;top:-1px;height:2px;background:var(--accent);width:0}
+.arrows{display:flex;gap:6px}
+.arrows button{background:none;border:none;font-size:22px;padding:4px 8px;cursor:pointer;color:var(--ink)}
+#compass{position:fixed;right:44px;bottom:84px;width:58px;height:58px;border:1px solid var(--line);border-radius:50%;background:var(--chip);display:grid;place-items:center}
+#compass svg{width:40px;height:40px;transition:transform .1s linear}
+#compass span{position:absolute;right:-12px;bottom:-4px;font:500 11px var(--mono);color:var(--ink-2)}
+
+/* overlays */
+.ov{position:fixed;inset:0;background:rgba(0,0,0,.72);display:none;z-index:20;align-items:center;justify-content:center;padding:28px}
+.ov.on{display:flex}
+.ov img{max-width:100%;max-height:100%;box-shadow:0 10px 40px rgba(0,0,0,.4)}
+.ov .x{position:absolute;top:14px;right:18px;background:#fff;color:#111;border:none;border-radius:3px;padding:6px 12px;cursor:pointer;font-size:14px}
+.ov .cap{position:absolute;bottom:14px;left:0;right:0;text-align:center;color:#eee;font-size:13px}
+#dash iframe{width:min(1400px,100%);height:100%;border:none;background:#0f172a;border-radius:4px}
+#loading{position:fixed;inset:0;display:grid;place-items:center;font-size:13px;color:var(--muted);pointer-events:none;transition:opacity .6s}
+
+@media (max-width: 900px), (orientation: portrait) and (max-width: 1100px){
+  #fade{width:100%;top:auto;height:calc(52vh + 170px);background:linear-gradient(0deg,rgba(var(--bg-rgb),.98) 0%,rgba(var(--bg-rgb),.95) 78%,rgba(var(--bg-rgb),0) 100%)}
+  header{padding:14px 16px 0}
+  .brand b{font-size:13px} .brand span{font-size:11.5px}
+  .ctrls button{padding:6px 9px;font-size:12px}
+  #panel{left:16px;right:16px;width:auto;top:auto;bottom:86px;max-height:52vh}
+  h1{font-size:40px} h2{font-size:28px}
+  .lead{font-size:14.5px;line-height:1.8}
+  #foot{padding:0 8px 10px 16px;gap:8px}
+  #srcnote{display:none}
+  #compass{right:16px;bottom:auto;top:64px;width:46px;height:46px}
+  #compass svg{width:32px;height:32px}
+  nav button{min-width:auto;padding-right:14px}
+  nav button .t{display:none}
+  nav button.on .t{display:inline}
+  .bar{grid-template-columns:110px 1fr 48px}
+  .stats{gap:16px 28px}
+}
+@media (max-width: 480px){
+  .ctrls button.opt{display:none}
+}
+</style>
+</head>
+<body>
+<div id="stage"></div>
+<div id="labels"></div>
+<div id="fade"></div>
+<div id="loading">載入模型中…</div>
+
+<header>
+  <div class="brand"><b>技能選手訓練大樓 BIM 專題</b><span>BIM 實作：建模、整合與資訊應用成果展</span></div>
+  <div class="ctrls">
+    <button id="bAuto" aria-pressed="false">自動播放</button>
+    <button id="bHold" aria-pressed="false" title="暫停自動換章與鏡頭旋轉（快捷鍵 P）">❚❚ 暫停</button>
+    <button id="bSound" class="opt" aria-pressed="false">音效 關</button>
+    <button id="bTheme">明暗</button>
+    <button id="bFull" class="opt">全螢幕</button>
+  </div>
+</header>
+
+<main id="panel" aria-live="polite"></main>
+<div id="srcnote"></div>
+<div id="compass" title="指北"><svg viewBox="-20 -20 40 40"><path d="M0-17 6 4 0 0-6 4Z" fill="currentColor"/><path d="M0 17 6 4 0 0-6 4Z" fill="none" stroke="currentColor" stroke-width="1"/></svg><span>N</span></div>
+
+<div id="foot">
+  <nav id="nav"></nav>
+  <div class="arrows"><button id="bPrev" aria-label="上一章">←</button><button id="bNext" aria-label="下一章">→</button></div>
+</div>
+
+<div class="ov" id="lightbox"><button class="x">關閉</button><img alt=""><div class="cap"></div></div>
+<div class="ov" id="dash"><button class="x">關閉儀表板</button><iframe title="BIM 成本儀表板" loading="lazy"></iframe></div>
+
+<script src="vendor/qrcode.js"></script>
+<script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from './vendor/OrbitControls.js';
+import { CSS2DRenderer, CSS2DObject } from './vendor/CSS2DRenderer.js';
+
+/* ---------- 可調整的文字 ---------- */
+const TITLE_SUB = '夜燈不滅：為晚歸選手而生的 BIM 訓練大樓設計';
+const G3_PROJECT_ID = 'pmwyoqd8nagpf';   // 成本儀表板與 QR code 開的專案（選手大樓-新版，需設為公開）
+const DASH_URL = '../#project=' + G3_PROJECT_ID;
+const SITE_URL = new URL('../', location.href).href;   // 跟著網站實際所在網址
+const SHOW_URL = new URL('./', location.href).href;
+
+/* ---------- 資料 ---------- */
+const [g3, D, PVD, M3] = await Promise.all([
+  fetch('g3_data.json').then(r => r.json()),
+  fetch('../data.json').then(r => r.json()).catch(() => null),
+  fetch('g3_pv.json').then(r => r.json()).catch(() => null),
+  fetch('m3_mass.json').then(r => r.json()).catch(() => null)   // 使用者 Revit 量體模型 M3-A-0003（IFC 轉出）
+]);
+// 太陽能光電：模型排板（g3_pv.json，590 W 模組）× 單價、發電量、躉購費率
+const SOLAR = (() => {
+  if (!PVD) return null;
+  const n = (PVD.rf || []).length + (PVD.p3 || []).length + (PVD.p4 || []).length;
+  const kwp = n * 0.59, kwhPerKwp = 1250, fit = 4.0459, costPerKwp = 38800, ef = 0.467;
+  const kwh = kwp * kwhPerKwp, cost = kwp * costPerKwp, income = kwh * fit;
+  return { n, kwp, kwh, cost, income, years: cost / income, co2: kwh * ef / 1000, fit, kwhPerKwp, costPerKwp, ef,
+    byLevel: { RF: (PVD.rf || []).length * 0.59 * costPerKwp, '4F': (PVD.p4 || []).length * 0.59 * costPerKwp, '3F': (PVD.p3 || []).length * 0.59 * costPerKwp } };
+})();
+// g3_data.json 有兩種格式：舊的 LOD 100 量體（slabs/walls 在最外層），新的 Revit 模型（A 建築、S 結構、M 機電、L 景觀）
+if (g3.S) {
+  g3.slabs = Object.fromEntries(Object.entries(g3.S.slabs).map(([lv, arr]) => [lv, arr.map(x => ({ ...x, t: x.role || x.t }))]));
+  g3.walls = [...(g3.A?.walls || []), ...(g3.S.walls || [])].filter(w => !/隔板|遮蔽板/.test(w.role || ''))
+    .map(w => ({ ...w, t: w.role || w.t }));
+  g3.parapets = g3.A?.parapets || [];
+}
+const LV = Object.fromEntries(g3.levels);           // {1F:0,2F:5.8,...}
+// 建築外框東西向長度（西側固定在 x=0）：新模型 56 m，舊量體 60 m
+const BW = Math.round(Math.max(...g3.walls.flatMap(w => [w.p[0], w.p[2]])));
+const EAST_GAP = (67.24 - BW).toFixed(2);
+const LV_NAMES = g3.levels.map(l => l[0]);
+const H = LV.RF;
+const ringArea = r => Math.abs(r.reduce((s, p, i) => { const q = r[(i + 1) % r.length]; return s + p[0] * q[1] - q[0] * p[1]; }, 0) / 2);
+const GFA = {}; let GREEN = 0;
+for (const [lv, arr] of Object.entries(g3.slabs)) for (const s of arr) {
+  if (s.t.includes('綠屋頂')) { GREEN += ringArea(s.poly[0]); continue; }
+  if (lv !== 'RF') GFA[lv] = (GFA[lv] || 0) + ringArea(s.poly[0]);
+}
+// 新模型的樓板是梁與梁之間的一塊塊板，加總會少掉梁的面積：改用 0.5 m 網格，板外擴 0.4 m（半根梁）算聯集面積
+if (g3.S) {
+  const pip = (x, y, r) => { let c = false; for (let i = 0, j = r.length - 1; i < r.length; j = i++) { const [xi, yi] = r[i], [xj, yj] = r[j]; if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) c = !c; } return c; };
+  const st = 0.5, d = 0.4, offs = [[0, 0], [d, 0], [-d, 0], [0, d], [0, -d]];
+  for (const lv of Object.keys(GFA)) {
+    const rings = g3.slabs[lv].filter(x => !x.t.includes('綠屋頂')).map(x => {
+      const r = x.poly[0], xs = r.map(q => q[0]), ys = r.map(q => q[1]);
+      return { r, x0: Math.min(...xs) - d, x1: Math.max(...xs) + d, y0: Math.min(...ys) - d, y1: Math.max(...ys) + d };
+    });
+    let n = 0;
+    for (let x = -2 + st / 2; x < 60; x += st) for (let y = -3 + st / 2; y < 33; y += st)
+      if (rings.some(g => x >= g.x0 && x <= g.x1 && y >= g.y0 && y <= g.y1 && offs.some(([dx, dy]) => pip(x + dx, y + dy, g.r)))) n++;
+    GFA[lv] = n * st * st;
+  }
+}
+const GFA_TOTAL = Object.values(GFA).reduce((a, b) => a + b, 0);
+
+const fmt = (n, d = 0) => Number(n).toLocaleString('zh-TW', { minimumFractionDigits: d, maximumFractionDigits: d });
+const wan = n => fmt(n / 1e4, 1);
+// 成本資料（data.json；讀不到時用 2026-11-26 的數字）
+const V = D ? D.versions[D.versions.length - 1] : { version: 'V2', total_volume: 4326.77, cost_at_current_price: 14036042, carbon_tco2e: 1462.4, elements: { floors: { volume: 2117.16 }, columns: { volume: 660.13 }, beams: { volume: 1549.48 } } };
+const R = D ? D.rebar : { gross_weight_t: 591.9, price: 20202, cost: 11957321, total_cost: 25993363, carbon: { tco2e: 493.6, factor: 0.834 } };
+const PRICE280 = D ? D.prices['280'] : 3244;
+const PRICE_MONTH = D ? D.price_month : '2026-10';
+const HIST = D ? D.cost_history : [];
+const CF280 = D ? D.carbon_factors['280'].factor : 338;
+
+// 成本數字讀成本網站上的 G3 專案（data/projects.json「選手大樓-新版」最新版本的逐列數量），
+// 跟成本網站同一套算法：混凝土 × 工程會單價、鋼筋比、模板（模型面積）、紅磚，單價依主計總處指數調整，碳排用 LEBR 係數
+const G3_PROJECT = { id: G3_PROJECT_ID, name: '選手大樓-新版' };
+const [PROJS, RATES, REBAR] = await Promise.all([
+  fetch('../data/projects.json', { cache: 'no-store' }).then(r => r.json()).catch(() => null),
+  fetch('../data/rates.json').then(r => r.json()).catch(() => null),
+  fetch('../data/rebar.json').then(r => r.json()).catch(() => null)
+]);
+const PROJ = (PROJS?.projects || []).find(p => p.id === G3_PROJECT.id) || (PROJS?.projects || []).find(p => p.name === G3_PROJECT.name);
+const PV = PROJ ? PROJ.versions[PROJ.versions.length - 1] : null;
+const GLINES = PV ? PV.lines : [];
+function g3Cost(lines, rates) {
+  const out = { vol: 0, conc: 0, concC: 0, rebarT: 0, rebarCost: 0, rebarC: 0, rebarWalls: false, fwM2: 0, fwCost: 0, fwC: 0, brPcs: 0, brM2: 0, brCost: 0, brC: 0, grM2: 0, grCost: 0, byCat: {} };
+  const ratio = kind => {
+    const e = D?.calc?.extra_index?.[kind], base = rates?.[kind]?.base_period;
+    if (!e?.series || !e.series[base]) return 1;
+    return e.series[Object.keys(e.series).sort().pop()] / e.series[base];
+  };
+  const fw = rates?.formwork, br = rates?.brick, slabT = fw ? fw.slab_thickness_cm / 100 : 0.15;
+  // 樓板、RC 牆依厚度套最接近的鋼筋比（類型沒寫厚度時用 體積 ÷ 面積 反推）
+  const nearest = (tbl, t) => {
+    const keys = Object.keys(tbl || {}).map(k => [k, parseFloat(k)]);
+    return t && keys.length ? tbl[keys.reduce((x, y) => Math.abs(y[1] - t) < Math.abs(x[1] - t) ? y : x)[0]] : 0;
+  };
+  let rebarKg = 0;
+  for (const l of lines) {
+    const cat = l.category || '', type = l.type || '', v = +l.volume || 0, a = +l.area || 0, n = Math.max(+l.count || 1, 1);
+    const wh = type.match(/(\d+(?:\.\d+)?)\s*[xX×]\s*(\d+(?:\.\d+)?)/), th = type.match(/(\d+(?:\.\d+)?)\s*cm/i);
+    if (/太陽能|光電/.test(cat)) continue;   // 太陽能另由 SOLAR（g3_pv.json）計算，這裡不重複算
+    if (/綠化|植栽|景觀/.test(cat)) {   // 綠化：面積 × rates.json 依類型的單價
+      const gr = rates?.greening; if (!gr) continue;
+      const it = gr.items.find(x => x.keywords.some(k => `${type} ${l.spec || ''}`.includes(k))) || gr.items.find(x => x.key === gr.default);
+      out.grM2 += a; out.grCost += a * it.price;
+      continue;
+    }
+    if (/磚/.test(cat)) {
+      if (!br) continue;
+      const t = th ? +th[1] : 12, spec = t >= br.full_from_cm ? br.full : br.half;
+      const area = a || v / (t / 100), pcs = area * spec.pieces * (1 + br.loss_rate), mortar = area * spec.mortar_m3 * (1 + br.loss_rate);
+      out.brPcs += pcs; out.brM2 += area;
+      out.brCost += (spec.price_m2 ? area * spec.price_m2 : pcs * br.brick_price + mortar * br.mortar_price) * ratio('brick');   // 工程會「砌紅磚」連工帶料每 m²
+      out.brC += (pcs * br.carbon.per_piece + mortar * br.carbon.mortar_per_m3) / 1000;
+      continue;
+    }
+    out.vol += v;
+    const key = /樑|梁/.test(cat) ? '梁' : /柱/.test(cat) ? '柱' : /板/.test(cat) ? '樓板' : /牆/.test(cat) ? 'RC 牆' : cat;
+    out.byCat[key] = (out.byCat[key] || 0) + v;
+    // 鋼筋：樓板、RC 牆依厚度；梁、柱依斷面（data/rebar.json，G3 代表配筋推算）
+    if (key === '樓板' || key === 'RC 牆') {
+      const t = th ? +th[1] : a ? v / a * 100 : 0;
+      const r = nearest(REBAR?.ratios?.[key === '樓板' ? 'floors' : 'walls'], t);
+      rebarKg += v * r;
+      if (key === 'RC 牆' && r) out.rebarWalls = true;
+    }
+    else if ((key === '梁' || key === '柱') && wh) {
+      const r = REBAR?.ratios?.[key === '梁' ? 'beams' : 'columns']?.[`${Math.round(wh[1])}X${Math.round(wh[2])}`];
+      if (r) rebarKg += v * r;
+    }
+    if (!fw) continue;
+    let m2 = 0;
+    if (key === '梁' && wh) { const b = wh[1] / 100, h = wh[2] / 100; m2 = v / (b * h) * (b + 2 * Math.max(h - slabT, 0)); }
+    else if (key === '柱' && wh) { const b = wh[1] / 100, h = wh[2] / 100; m2 = v / (b * h) * 2 * (b + h); }
+    else if (key === '樓板') {
+      const area = a || (th ? v / (th[1] / 100) : v * fw.fallback_ratio.floors);
+      m2 = /筏基|基礎/.test(l.level || '') ? 4 * Math.sqrt(area / n) * n * (v / area) : area;
+    }
+    else if (key === 'RC 牆') m2 = a ? a * 2 : th ? 2 * v / (th[1] / 100) : v * fw.fallback_ratio.walls;
+    out.fwM2 += m2;
+  }
+  out.conc = out.vol * PRICE280;
+  out.concC = out.vol * CF280 / 1000;
+  const loss = REBAR?.loss_rate ?? 0.1;
+  out.rebarT = rebarKg * (1 + loss) / 1000;
+  out.rebarCost = out.rebarT * (R.price || 0);
+  out.rebarC = out.rebarT * 1000 * (R.carbon ? R.carbon.factor : 0) / 1000;
+  if (fw) { out.fwCost = out.fwM2 * fw.price * ratio('formwork'); out.fwC = out.fwM2 * fw.carbon.per_m2 / 1000; }
+  return out;
+}
+const X = g3Cost(GLINES, RATES);
+// 階段成本：依施工順序（基礎 → 1F … → RF）逐層算，用同一套 g3Cost
+const lvOrder = x => /筏基|基礎/.test(x) ? -1000 : (m => !m ? 999 : m[1] ? -m[1] : m[2] ? +m[2] : 500)(String(x).match(/B(\d+)|(\d+)|R/i));
+const STAGES = (() => {
+  const g = {};
+  for (const l of GLINES) {
+    let lv = String(l.level || '').trim() || '未分區';
+    if (/樑|梁/.test(l.category || '') && /^(1F|1FL|FL1)$/i.test(lv)) lv = '基礎';   // 1F 的梁是筏基地梁
+    (g[lv] ??= []).push(l);
+  }
+  let acc = 0;
+  return Object.keys(g).sort((a, b) => lvOrder(a) - lvOrder(b) || a.localeCompare(b)).map(k => {
+    const c = g3Cost(g[k], RATES);
+    const st = { level: /筏基|基礎/.test(k) ? '基礎' : k.replace(/^FL(\d+)$/i, '$1F').replace(/^(\d+)FL$/i, '$1F').replace(/^RFL$/i, 'RF'),
+      conc: c.conc, rebar: c.rebarCost, fw: c.fwCost, br: c.brCost, gr: c.grCost };
+    st.pv = SOLAR ? SOLAR.byLevel[st.level] || 0 : 0;
+    st.sum = st.conc + st.rebar + st.fw + st.br + st.gr + st.pv; st.acc = (acc += st.sum);
+    return st;
+  });
+})();
+const SRC_QTY = PV && /takeoff/i.test(PV.file || '') ? 'Forma Takeoff 算量' : 'Revit 明細表';
+// 鋼筋只算到樓板時先不顯示（等牆的鋼筋比）
+const SHOW_REBAR = X.rebarT > 0 && (X.rebarWalls || !X.byCat['RC 牆']);
+// 12 個月走勢：同一組單價指數，按 G3 混凝土量等比例換算
+const HIST_G3 = HIST.map(h => ({ ...h, cost: V.cost_at_current_price ? h.cost * X.conc / V.cost_at_current_price : h.cost }));
+
+/* ---------- three.js 場景 ---------- */
+const stage = document.getElementById('stage');
+const renderer = new THREE.WebGLRenderer({ antialias: true, logarithmicDepthBuffer: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+// 陰影圖只在太陽、建物或章節改變時重算（旋轉鏡頭不影響陰影），省掉每格一次整個場景的陰影繪製
+renderer.shadowMap.autoUpdate = false;
+let shadowDirty = true, shadowSig = '', shadowAt = 0;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+stage.appendChild(renderer.domElement);
+const labelR = new CSS2DRenderer({ element: document.getElementById('labels') });
+
+const scene = new THREE.Scene();
+scene.fog = new THREE.Fog(0xebebe7, 700, 1500);
+const camera = new THREE.PerspectiveCamera(32, 1, 1, 6000);
+const controls = new OrbitControls(camera, renderer.domElement);
+window._v = { camera, controls, get city() { return city; } };
+controls.enableDamping = true; controls.dampingFactor = 0.08;
+controls.maxPolarAngle = Math.PI * 0.49; controls.minDistance = 25; controls.maxDistance = 1300;
+controls.enablePan = false;
+
+const hemi = new THREE.HemisphereLight(0xffffff, 0xcfcfc6, 1.1); scene.add(hemi);
+const sun = new THREE.DirectionalLight(0xffffff, 2.0);
+sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
+Object.assign(sun.shadow.camera, { left: -170, right: 170, top: 170, bottom: -170, near: 1, far: 600 });
+sun.shadow.mapSize.set(4096, 4096);
+sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.03;
+scene.add(sun, sun.target);
+
+// 座標：資料 x 往東、y 往南 → three X=x-30, Z=y-15（北 = -Z）
+const OX = 30, OY = 15;
+const P = (x, y) => [x - OX, y - OY];
+
+const M = {
+  ground: new THREE.MeshLambertMaterial({ color: 0xe4e4df }),
+  garden: new THREE.MeshLambertMaterial({ color: 0xd3dcc6, transparent: true, opacity: 0.55 }),
+  road: new THREE.MeshLambertMaterial({ color: 0xd2d2cc }),
+  ctx: new THREE.MeshLambertMaterial({ color: 0xf4f4f1 }),
+  slab: new THREE.MeshLambertMaterial({ color: 0xf7f7f4 }),
+  steel: new THREE.MeshLambertMaterial({ color: 0x5f646b }),
+  ext: new THREE.MeshLambertMaterial({ color: 0xf2f2ee, transparent: true, opacity: 1 }),
+  int: new THREE.MeshLambertMaterial({ color: 0xe9e9e4, transparent: true, opacity: 1 }),
+  win: new THREE.MeshLambertMaterial({ color: 0x9fb3bf, emissive: 0x000000 }),
+  green: new THREE.MeshLambertMaterial({ color: 0x8fb46a }),
+  leaf: new THREE.MeshLambertMaterial({ color: 0x86ad5c }),
+  trunk: new THREE.MeshLambertMaterial({ color: 0x8a7a66 }),
+  pv: new THREE.MeshLambertMaterial({ color: 0x2f4a6d }),
+  frc: new THREE.MeshBasicMaterial({ color: 0xd9902b, transparent: true, opacity: 0.18, depthWrite: false }),
+  edge: new THREE.LineBasicMaterial({ color: 0x55554f, transparent: true, opacity: 0.55 }),
+  ctxEdge: new THREE.LineBasicMaterial({ color: 0x9a9a92, transparent: true, opacity: 0.45 }),
+  dash: new THREE.LineDashedMaterial({ color: 0xd9902b, dashSize: 1.2, gapSize: 0.8 }),
+  mass: new THREE.MeshLambertMaterial({ color: 0xf4f4f1 }),
+  massG3: new THREE.MeshLambertMaterial({ color: 0xf4f4f1 }),
+  struct: new THREE.MeshLambertMaterial({ color: 0xc9c2b4 }),
+};
+
+function addEdges(mesh, mat = M.edge) {
+  const e = new THREE.LineSegments(new THREE.EdgesGeometry(mesh.geometry, 25), mat);
+  e.position.copy(mesh.position); e.rotation.copy(mesh.rotation); e.scale.copy(mesh.scale);
+  mesh.parent.add(e); mesh.userData.edges = e; return e;
+}
+function boxAt(parent, x0, y0, x1, y1, z0, z1, mat, edgeMat = M.edge) {
+  const [ax, az] = P(Math.min(x0, x1), Math.min(y0, y1)), [bx, bz] = P(Math.max(x0, x1), Math.max(y0, y1));
+  const m = new THREE.Mesh(new THREE.BoxGeometry(bx - ax, z1 - z0, bz - az), mat);
+  m.position.set((ax + bx) / 2, (z0 + z1) / 2, (az + bz) / 2);
+  m.castShadow = m.receiveShadow = true; parent.add(m);
+  if (edgeMat) addEdges(m, edgeMat);
+  return m;
+}
+
+/* 地面、周邊建物、道路與綠地（OpenStreetMap） */
+// 基地在校園座標中的位置：南北兩棟工場之間的綠地。
+// 建築西北角在校園原點往西 149.6 m、往北 65.4 m，校舍軸線較正北偏約 12°。
+const SITE = { nwX: -149.6, nwY: -65.4, rot: 0.2075 };
+const CU = [Math.cos(SITE.rot), -Math.sin(SITE.rot)], CV = [Math.sin(SITE.rot), Math.cos(SITE.rot)]; // 建築 x、y 軸在校園座標的方向
+const EAST = new THREE.Vector3(CU[0], 0, CV[0]), NORTH = new THREE.Vector3(-CU[1], 0, -CV[1]);
+const world = new THREE.Group(); scene.add(world);
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(6000, 6000), M.ground);
+ground.rotation.x = -Math.PI / 2; ground.position.y = -0.3; ground.receiveShadow = true; ground.renderOrder = -10; world.add(ground);
+function flat(parent, x0, y0, x1, y1, mat, h = 0.02) {
+  const [ax, az] = P(x0, y0), [bx, bz] = P(x1, y1);
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(bx - ax, bz - az), mat);
+  m.rotation.x = -Math.PI / 2; m.position.set((ax + bx) / 2, h, (az + bz) / 2); m.receiveShadow = true; parent.add(m); return m;
+}
+const gardenGrp = new THREE.Group(); world.add(gardenGrp); gardenGrp.visible = false;
+flat(gardenGrp, -1.5, -3.5, 67, 34.5, M.garden, 0.06);
+
+// 城市群組：內部用校園座標（x 東、z 南，公尺），整組旋轉到建築座標
+const city = new THREE.Group(); world.add(city);
+city.rotation.y = -SITE.rot;
+{ const rx = -SITE.nwX, ry = -SITE.nwY; city.position.set(rx * CU[0] + ry * CU[1] - OX, 0, rx * CV[0] + ry * CV[1] - OY); }
+const ctx = new THREE.Group(); city.add(ctx);
+const toData = (X, Y) => { const rx = X - SITE.nwX, ry = Y - SITE.nwY; return [rx * CU[0] + ry * CU[1], rx * CV[0] + ry * CV[1]]; };
+// 合併多個非索引 BufferGeometry（只合併共同屬性）
+function mergeGeos(gs) {
+  const names = Object.keys(gs[0].attributes).filter(n => gs.every(g => g.attributes[n]));
+  const out = new THREE.BufferGeometry();
+  for (const n of names) {
+    const sz = gs[0].attributes[n].itemSize, arr = new Float32Array(gs.reduce((a, g) => a + g.attributes[n].count * sz, 0));
+    let o = 0; for (const g of gs) { arr.set(g.attributes[n].array, o); o += g.attributes[n].array.length; }
+    out.setAttribute(n, new THREE.BufferAttribute(arr, sz));
+  }
+  out.computeBoundingSphere(); return out;
+}
+fetch('context.txt').then(r => r.text()).then(txt => {
+  const ctxGeos = [];
+  for (const line of txt.split('\n')) {
+    if (!line.trim() || line[0] === '#') continue;
+    const [c, hs, name] = line.split('|'); const n = c.trim().split(/\s+/).map(Number);
+    const pts = []; for (let i = 0; i < n.length; i += 2) pts.push([n[i], n[i + 1]]);
+    let cx = 0, cy = 0; pts.forEach(p => { cx += p[0]; cy += p[1]; }); cx /= pts.length; cy /= pts.length;
+    const [dx, dy] = toData(cx, cy); if (dx > -3 && dx < 63 && dy > -3 && dy < 33) continue;
+    let h = +hs; if (!h) h = (name || '').startsWith('S') ? 15 : 3.4 * (3 + Math.abs(Math.round(cx * 7 + cy * 13)) % 5);
+    const shape = new THREE.Shape(pts.map(([x, y]) => new THREE.Vector2(x, -y)));
+    const geo = new THREE.ExtrudeGeometry(shape, { depth: h, bevelEnabled: false }); geo.rotateX(-Math.PI / 2);
+    ctxGeos.push(geo.index ? geo.toNonIndexed() : geo);
+  }
+  // 周邊建物合併成一個 mesh＋一組邊線（約 300 棟 → 2 次繪製），外觀不變、大幅降低 CPU
+  if (ctxGeos.length) {
+    const m = new THREE.Mesh(mergeGeos(ctxGeos), M.ctx); m.castShadow = m.receiveShadow = true; ctx.add(m);
+    ctx.add(new THREE.LineSegments(mergeGeos(ctxGeos.map(g => new THREE.EdgesGeometry(g, 25))), M.ctxEdge));
+    ctxGeos.forEach(g => g.dispose()); shadowDirty = true;
+  }
+}).catch(() => { });
+const southF = new THREE.Group(); world.add(southF); // 南側工廠已在開放街圖中
+
+// 道路與綠地（OpenStreetMap，白模風格；平面分層用 renderOrder 排序、不寫深度，避免閃爍）
+const GM = {
+  road: new THREE.MeshLambertMaterial({ color: 0xfbfbf8, depthWrite: false, side: THREE.DoubleSide }),
+  green: new THREE.MeshLambertMaterial({ color: 0xd2dcc3, depthWrite: false, side: THREE.DoubleSide }),
+  pitch: new THREE.MeshLambertMaterial({ color: 0xddd8ca, depthWrite: false, side: THREE.DoubleSide }),
+  water: new THREE.MeshLambertMaterial({ color: 0xc5d5df, depthWrite: false, side: THREE.DoubleSide }),
+  deck: new THREE.MeshLambertMaterial({ color: 0xf6f6f2, side: THREE.DoubleSide }),
+};
+function flatMesh(pos, mat, h, order) {
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.computeVertexNormals();
+  const m = new THREE.Mesh(g, mat); m.position.y = h; m.renderOrder = order; m.receiveShadow = true; city.add(m); return m;
+}
+function ribbon(out, pts, w, y = 0) {
+  const r = w / 2;
+  for (let i = 0; i < pts.length - 1; i++) {
+    const [x0, z0] = pts[i], [x1, z1] = pts[i + 1], L = Math.hypot(x1 - x0, z1 - z0) || 1;
+    const nx = -(z1 - z0) / L * r, nz = (x1 - x0) / L * r;
+    out.push(x0 + nx, y, z0 + nz, x1 + nx, y, z1 + nz, x1 - nx, y, z1 - nz, x0 + nx, y, z0 + nz, x1 - nx, y, z1 - nz, x0 - nx, y, z0 - nz);
+  }
+  for (const [x, z] of pts) for (let k = 0; k < 10; k++) { // 轉角補圓
+    const a0 = k / 10 * Math.PI * 2, a1 = (k + 1) / 10 * Math.PI * 2;
+    out.push(x, y, z, x + Math.cos(a0) * r, y, z + Math.sin(a0) * r, x + Math.cos(a1) * r, y, z + Math.sin(a1) * r);
+  }
+}
+const parseXY = s => { const n = s.trim().split(/\s+/).map(Number), p = []; for (let i = 0; i < n.length; i += 2) p.push([n[i], n[i + 1]]); return p; };
+const lines = t => t.split('\n').filter(l => l.trim() && l[0] !== '#').map(l => l.split('|'));
+fetch('green.txt').then(r => r.text()).then(t => {
+  const buf = { green: [], pitch: [], water: [] };
+  for (const [k, c] of lines(t)) {
+    const pts = parseXY(c), key = /water/.test(k) ? 'water' : /pitch|track|playground/.test(k) ? 'pitch' : 'green';
+    const shape = new THREE.Shape(pts.map(([x, y]) => new THREE.Vector2(x, y)));
+    const g = new THREE.ShapeGeometry(shape), p = g.attributes.position, idx = g.index.array;
+    for (const i of idx) buf[key].push(p.getX(i), 0, p.getY(i));
+  }
+  flatMesh(buf.green, GM.green, 0.04, -3); flatMesh(buf.pitch, GM.pitch, 0.04, -3); flatMesh(buf.water, GM.water, 0.04, -3);
+}).catch(() => { });
+fetch('roads.txt').then(r => r.text()).then(t => {
+  const flatR = [], deck = [], piers = [];
+  for (const [ws, c] of lines(t)) {
+    const w = parseFloat(ws), pts = parseXY(c);
+    if (ws.endsWith('b')) { ribbon(deck, pts, w, 0); for (let i = 0; i < pts.length - 1; i++) { const [x0, z0] = pts[i], [x1, z1] = pts[i + 1], n = Math.floor(Math.hypot(x1 - x0, z1 - z0) / 35); for (let j = 0; j <= n; j++) piers.push([x0 + (x1 - x0) * j / Math.max(n, 1), z0 + (z1 - z0) * j / Math.max(n, 1)]); } }
+    else ribbon(flatR, pts, w);
+  }
+  flatMesh(flatR, GM.road, 0.08, -2);
+  const d = flatMesh(deck, GM.deck, 8, 0); d.castShadow = true;
+  const pg = new THREE.BoxGeometry(1.6, 8, 1.6), pm = new THREE.InstancedMesh(pg, M.ctx, piers.length), m4 = new THREE.Matrix4();
+  piers.forEach(([x, z], i) => pm.setMatrixAt(i, m4.makeTranslation(x, 4, z))); pm.castShadow = true; city.add(pm);
+}).catch(() => { });
+
+/* 樹 */
+const trees = new THREE.Group(); world.add(trees);
+{
+  const crown = new THREE.IcosahedronGeometry(1, 1), trunk = new THREE.CylinderGeometry(0.12, 0.16, 1, 5);
+  const spots = []; let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const free = (x, y) => !(x > -1 && x < 61 && y > -1 && y < 31);
+  for (let i = 0; i < 400 && spots.length < 70; i++) { const x = -1 + rnd() * 67, y = -3 + rnd() * 37; if (free(x, y)) spots.push([x, y, 0, 0.8 + rnd() * 0.6]); }
+  const pts = spots.filter(s => s[2] === 0);
+  const cI = new THREE.InstancedMesh(crown, M.leaf, pts.length), tI = new THREE.InstancedMesh(trunk, M.trunk, pts.length);
+  const m4 = new THREE.Matrix4();
+  pts.forEach((s, i) => {
+    const [X, Z] = P(s[0], s[1]), k = s[3];
+    m4.compose(new THREE.Vector3(X, 3.2 * k, Z), new THREE.Quaternion(), new THREE.Vector3(1.9 * k, 2.1 * k, 1.9 * k)); cI.setMatrixAt(i, m4);
+    m4.compose(new THREE.Vector3(X, 1.1 * k, Z), new THREE.Quaternion(), new THREE.Vector3(k, 2.2 * k, k)); tI.setMatrixAt(i, m4);
+  });
+  cI.castShadow = tI.castShadow = true; trees.add(cI, tI);
+}
+
+/* ---------- G3 量體（g3_data.json，LOD 100） ---------- */
+const bld = new THREE.Group(); scene.add(bld);
+const storeys = LV_NAMES.map(n => { const g = new THREE.Group(); g.name = n; bld.add(g); return g; });
+const SI = n => LV_NAMES.indexOf(n);
+function shapeFrom(poly) {
+  const toV = r => r.map(([x, y]) => { const [X, Z] = P(x, y); return new THREE.Vector2(X, -Z); });
+  const s = new THREE.Shape(toV(poly[0]));
+  for (const h of poly.slice(1)) s.holes.push(new THREE.Path(toV(h)));
+  return s;
+}
+const slabMeshes = [], greenMeshes = [], extWalls = [], intWalls = [], wins = [], roofMeshes = [];
+for (const [lv, arr] of Object.entries(g3.slabs)) for (const s of arr) {
+  const green = s.t.includes('綠屋頂'), t = green ? 0.5 : 0.3;
+  const geo = new THREE.ExtrudeGeometry(shapeFrom(s.poly), { depth: t, bevelEnabled: false });
+  geo.rotateX(-Math.PI / 2);
+  const m = new THREE.Mesh(geo, green ? M.green : M.slab);
+  m.position.y = LV[lv] - (green ? 0.2 : t) + 0.001; m.castShadow = m.receiveShadow = true;
+  storeys[SI(lv)].add(m); // 板的邊線改由下面「樓板補滿」統一畫外框
+  (green ? greenMeshes : slabMeshes).push(m); if (lv === 'RF') roofMeshes.push({ m, s });
+  if (green) { // 屋頂花園小灌木
+    const [x0, y0] = s.poly[0][0], xs = s.poly[0].map(p => p[0]), ys = s.poly[0].map(p => p[1]);
+    const g = new THREE.IcosahedronGeometry(0.7, 0); const n = Math.round(ringArea(s.poly[0]) / 22);
+    const I = new THREE.InstancedMesh(g, M.leaf, n); const m4 = new THREE.Matrix4();
+    for (let i = 0; i < n; i++) {
+      const x = Math.min(...xs) + 1.2 + ((i * 0.618) % 1) * (Math.max(...xs) - Math.min(...xs) - 2.4);
+      const y = Math.min(...ys) + 1.2 + ((i * 0.381 + 0.2) % 1) * (Math.max(...ys) - Math.min(...ys) - 2.4);
+      const [X, Z] = P(x, y), k = 0.7 + ((i * 0.77) % 1) * 0.8;
+      m4.compose(new THREE.Vector3(X, LV[lv] + 0.6 * k, Z), new THREE.Quaternion(), new THREE.Vector3(k, k, k)); I.setMatrixAt(i, m4);
+    }
+    I.castShadow = true; storeys[SI(lv)].add(I);
+  }
+}
+// 每層外框（判斷外牆朝外方向用）
+const outlines = {};
+for (const [lv, arr] of Object.entries(g3.slabs)) outlines[lv] = arr.filter(s => !s.t.includes('綠屋頂')).map(s => s.poly[0]);
+const inside = (x, y, rings) => rings.some(r => { let c = false; for (let i = 0, j = r.length - 1; i < r.length; j = i++) { const [xi, yi] = r[i], [xj, yj] = r[j]; if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) c = !c; } return c; });
+const realWin = !!g3.A?.windows;   // 新格式有真正的窗，舊量體用帶狀窗示意
+for (const w of g3.walls) {
+  const [x0, y0, x1, y1] = w.p, z0 = LV[w.fl], z1 = (w.h ? z0 + w.h : LV[w.top]) - 0.02, len = Math.hypot(x1 - x0, y1 - y0);
+  if (len < 0.05 || !(z1 > z0)) continue;
+  const ext = w.t.includes('外牆'), th = w.t.includes('12cm') ? 0.12 : 0.2;
+  const [ax, az] = P(x0, y0), [bx, bz] = P(x1, y1);
+  const m = new THREE.Mesh(new THREE.BoxGeometry(len + (ext ? th : 0), z1 - z0, th), ext ? M.ext : M.int);
+  m.position.set((ax + bx) / 2, (z0 + z1) / 2, (az + bz) / 2);
+  m.rotation.y = -Math.atan2(bz - az, bx - ax);
+  m.castShadow = m.receiveShadow = true; storeys[SI(w.fl)].add(m); addEdges(m);
+  (ext ? extWalls : intWalls).push(m);
+  if (ext && !realWin) { // 帶狀窗
+    let nx = (y1 - y0) / len, ny = -(x1 - x0) / len;
+    const mx = (x0 + x1) / 2, my = (y0 + y1) / 2;
+    if (inside(mx + nx * 0.8, my + ny * 0.8, outlines[w.fl] || [])) { nx = -nx; ny = -ny; }
+    const wh = (LV[w.top] - LV[w.fl]) - 2.2;
+    const pl = new THREE.Mesh(new THREE.PlaneGeometry(len - 1.2, wh), M.win);
+    const [cx, cz] = P(mx + nx * (th / 2 + 0.03), my + ny * (th / 2 + 0.03));
+    pl.position.set(cx, z0 + 1.1 + wh / 2, cz);
+    pl.lookAt(cx + nx, z0 + 1.1 + wh / 2, cz + ny);
+    storeys[SI(w.fl)].add(pl); wins.push(pl); extWalls.push(pl);
+  }
+}
+// 窗：玻璃比牆稍厚，內外都看得到
+for (const w of g3.A?.windows || []) {
+  const [x0, y0, x1, y1] = w.p, len = Math.hypot(x1 - x0, y1 - y0), z0 = LV[w.fl] + w.sill;
+  if (len < 0.05 || LV[w.fl] == null) continue;
+  const [ax, az] = P(x0, y0), [bx, bz] = P(x1, y1);
+  const m = new THREE.Mesh(new THREE.BoxGeometry(len, w.h, 0.24), M.win);
+  m.position.set((ax + bx) / 2, z0 + w.h / 2, (az + bz) / 2); m.rotation.y = -Math.atan2(bz - az, bx - ax);
+  storeys[SI(w.fl)].add(m); wins.push(m); extWalls.push(m);
+}
+// 結構：柱、梁（地梁在地面下不畫）；外牆透明的章節（成本）看得到
+const structMeshes = [];
+for (const c of g3.S?.columns || []) {
+  const b = c.b / 100, z0 = LV[c.fl], z1 = LV[c.top];
+  if (z0 == null || z1 == null) continue;
+  const m = boxAt(storeys[SI(c.fl)], c.x - b / 2, c.y - b / 2, c.x + b / 2, c.y + b / 2, z0, z1, M.struct, null);
+  structMeshes.push(m);
+}
+for (const bm of g3.S?.beams || []) {
+  if (bm.ground || bm.lv === '1F' || LV[bm.lv] == null) continue;
+  const [x0, y0, x1, y1] = bm.p, len = Math.hypot(x1 - x0, y1 - y0), b = bm.b / 100, h = bm.h / 100;
+  if (len < 0.05) continue;
+  const [ax, az] = P(x0, y0), [bx, bz] = P(x1, y1);
+  const m = new THREE.Mesh(new THREE.BoxGeometry(len, h, b), M.struct);
+  m.position.set((ax + bx) / 2, LV[bm.lv] - h / 2 - 0.005, (az + bz) / 2); m.rotation.y = -Math.atan2(bz - az, bx - ax);
+  m.castShadow = true;
+  // 梁屬於下面那一層（拆層時跟著下層的柱）
+  storeys[Math.max(SI(bm.lv) - 1, 0)].add(m); structMeshes.push(m);
+}
+for (const p of g3.parapets) {
+  const [x0, y0, x1, y1] = p.p; const len = Math.hypot(x1 - x0, y1 - y0);
+  const [ax, az] = P(x0, y0), [bx, bz] = P(x1, y1);
+  const m = new THREE.Mesh(new THREE.BoxGeometry(len + 0.2, 1.1, 0.2), M.ext);
+  m.position.set((ax + bx) / 2, LV[p.lv] + 0.55, (az + bz) / 2); m.rotation.y = -Math.atan2(bz - az, bx - ax);
+  m.castShadow = true; storeys[SI(p.lv)].add(m); addEdges(m); extWalls.push(m);
+}
+// 屋頂光電（頂層一半覆蓋）
+const pvGrp = new THREE.Group(); bld.add(pvGrp);
+if (PVD) {   // 模型排板：[x, y, 寬, 深]；頂層放在屋頂上，3F、4F 放在光電棚上
+  const PH = [21.6, 0.4, 30.1, 7.9], inPH = (x, y) => x >= PH[0] && x <= PH[2] && y >= PH[1] && y <= PH[3];   // 屋突（梯間＋機房）範圍，屋突頂 +21.2
+  for (const [key, z] of [['rf', H + 0.45], ['p3', LV['3F'] + 2.85], ['p4', LV['4F'] + 2.85]])
+    for (const [x, y, w, d] of PVD[key] || []) { const zz = key === 'rf' && inPH(x + w / 2, y + d / 2) ? LV.RF + 3.0 + 0.35 : z; boxAt(pvGrp, x, y, x + w, y + d, zz, zz + 0.05, M.pv, null); }
+  // 3F、4F 光電遮陽棚的鋼柱與周邊鋼梁（柱 15 cm 方鋼，落在下方柱位）
+  for (const [key, lv] of [['p3', '3F'], ['p4', '4F']]) {
+    const a = PVD[key] || []; if (!a.length) continue;
+    const x0 = Math.min(...a.map(q => q[0])), y0 = Math.min(...a.map(q => q[1])), x1 = Math.max(...a.map(q => q[0] + q[2])), y1 = Math.max(...a.map(q => q[1] + q[3]));
+    const zb = LV[lv], zt = zb + 2.85, c = 0.075, ix = 0.15;
+    for (const [x, y] of [[x0 + ix, y0 + ix], [x1 - ix, y0 + ix], [x0 + ix, y1 - ix], [x1 - ix, y1 - ix], [x0 + ix, (y0 + y1) / 2], [x1 - ix, (y0 + y1) / 2]])
+      boxAt(pvGrp, x - c, y - c, x + c, y + c, zb, zt, M.steel, null);
+    for (const [ax, ay, bx, by] of [[x0, y0 + ix - c, x1, y0 + ix + c], [x0, y1 - ix - c, x1, y1 - ix + c], [x0 + ix - c, y0, x0 + ix + c, y1], [x1 - ix - c, y0, x1 - ix + c, y1]])
+      boxAt(pvGrp, ax, ay, bx, by, zt - 0.2, zt - 0.02, M.steel, null);
+  }
+} else for (const { s } of roofMeshes) {
+  const xs = s.poly[0].map(p => p[0]), ys = s.poly[0].map(p => p[1]);
+  const x0 = Math.min(...xs) + 2, x1 = Math.max(...xs) - 2, y0 = Math.min(...ys) + 2, y1 = Math.max(...ys) - 2;
+  for (let x = x0; x < x1 - 2; x += 4.2) {
+    const m = boxAt(pvGrp, x, y0, x + 3.4, y0 + (y1 - y0) * 0.55, H + 0.35, H + 0.5, M.pv, null); m.rotation.x = 0;
+  }
+}
+pvGrp.visible = false;
+// 同一樓層、同材質的構件合併成一個 mesh（約 1,900 個物件 → 數十個），外觀不變、大幅降低繪製次數
+function mergeGroup(g) {
+  const buckets = new Map();
+  for (const o of [...g.children]) {
+    if (o.isInstancedMesh || o.children.length || !(o.isMesh || o.isLineSegments)) continue;
+    const k = [o.type, o.material.uuid, o.castShadow, o.receiveShadow, o.renderOrder].join('|');
+    if (!buckets.has(k)) buckets.set(k, []); buckets.get(k).push(o);
+  }
+  for (const list of buckets.values()) {
+    if (list.length < 2) continue;
+    const geos = list.map(o => { o.updateMatrix(); const gg = (o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone()).applyMatrix4(o.matrix); return gg; });
+    const f = list[0], m = new (f.isLineSegments ? THREE.LineSegments : THREE.Mesh)(mergeGeos(geos), f.material);
+    m.castShadow = f.castShadow; m.receiveShadow = f.receiveShadow; m.renderOrder = f.renderOrder;
+    for (const o of list) { g.remove(o); o.geometry.dispose(); }
+    geos.forEach(x => x.dispose()); g.add(m);
+  }
+}
+storeys.forEach(mergeGroup); mergeGroup(pvGrp);
+// 分析章用的 G3 量體（LOD 100）：前面分析章只看量體，成本章才看細部模型。
+// 每層用「上一層樓板」聯集（0.5 m 網格，板外擴 0.4 m 補梁）往上長成實心量體，只畫外輪廓線
+const massGrp = new THREE.Group(); bld.add(massGrp); massGrp.visible = false;
+{
+  const pip = (x, y, r) => { let c = false; for (let i = 0, j = r.length - 1; i < r.length; j = i++) { const [xi, yi] = r[i], [xj, yj] = r[j]; if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) c = !c; } return c; };
+  const st = 0.5, d = 0.4, X0 = -2, Y0 = -3, NX = 124, NY = 72, offs = [[0, 0], [d, 0], [-d, 0], [0, d], [0, -d]];
+  const pts = [], V3 = (x, y, z) => { const [X, Z] = P(x, y); pts.push(X, z, Z); };
+  if (!M3) for (let k = 0; k < LV_NAMES.length - 1; k++) {
+    const z0 = LV[LV_NAMES[k]], z1 = LV[LV_NAMES[k + 1]];
+    const rings = (g3.slabs[LV_NAMES[k + 1]] || []).map(x => {
+      const r = x.poly[0], xs = r.map(q => q[0]), ys = r.map(q => q[1]);
+      return { r, x0: Math.min(...xs) - d, x1: Math.max(...xs) + d, y0: Math.min(...ys) - d, y1: Math.max(...ys) + d };
+    });
+    const G = new Uint8Array(NX * NY), at = (i, j) => i >= 0 && j >= 0 && i < NX && j < NY && G[j * NX + i];
+    for (let i = 0; i < NX; i++) for (let j = 0; j < NY; j++) {
+      const x = X0 + (i + 0.5) * st, y = Y0 + (j + 0.5) * st;
+      if (rings.some(g => x >= g.x0 && x <= g.x1 && y >= g.y0 && y <= g.y1 && offs.some(([dx, dy]) => pip(x + dx, y + dy, g.r)))) G[j * NX + i] = 1;
+    }
+    // 補掉網格的小缺口與小洞（先膨脹再侵蝕 2 格＝1 m）
+    const morph = (src, grow, R = 2) => { const o = new Uint8Array(NX * NY); for (let j = 0; j < NY; j++) for (let i = 0; i < NX; i++) { let v = grow ? 0 : 1; for (let dj = -R; dj <= R && v === (grow ? 0 : 1); dj++) for (let di = -R; di <= R; di++) { const ii = i + di, jj = j + dj, s = ii >= 0 && jj >= 0 && ii < NX && jj < NY ? src[jj * NX + ii] : 0; if (grow ? s : !s) { v = grow ? 1 : 0; break; } } o[j * NX + i] = v; } return o; };
+    G.set(morph(morph(G, true), false));
+    // 合併成長方形盒子
+    const used = new Uint8Array(NX * NY);
+    for (let j = 0; j < NY; j++) for (let i = 0; i < NX; i++) {
+      if (!G[j * NX + i] || used[j * NX + i]) continue;
+      let w = 0; while (i + w < NX && G[j * NX + i + w] && !used[j * NX + i + w]) w++;
+      let h = 1; while (j + h < NY) { let ok = true; for (let q = 0; q < w; q++) if (!G[(j + h) * NX + i + q] || used[(j + h) * NX + i + q]) { ok = false; break; } if (!ok) break; h++; }
+      for (let a = 0; a < h; a++) for (let q = 0; q < w; q++) used[(j + a) * NX + i + q] = 1;
+      boxAt(massGrp, X0 + i * st, Y0 + j * st, X0 + (i + w) * st, Y0 + (j + h) * st, z0, z1, M.massG3, null);
+    }
+    // 外輪廓：上下水平線＋轉角垂直線
+    for (let j = 0; j < NY; j++) for (let i = 0; i < NX; i++) {
+      if (!at(i, j)) continue;
+      const x = X0 + i * st, y = Y0 + j * st;
+      for (const [di, dj, ax, ay, bx, by] of [[-1, 0, 0, 0, 0, st], [1, 0, st, 0, st, st], [0, -1, 0, 0, st, 0], [0, 1, 0, st, st, st]])
+        if (!at(i + di, j + dj)) for (const z of [z0, z1]) { V3(x + ax, y + ay, z); V3(x + bx, y + by, z); }
+    }
+    for (let j = 0; j <= NY; j++) for (let i = 0; i <= NX; i++) {
+      const a = at(i - 1, j - 1), b = at(i, j - 1), c = at(i - 1, j), e = at(i, j), n = a + b + c + e;
+      if (n === 1 || n === 3 || (n === 2 && a === e)) { V3(X0 + i * st, Y0 + j * st, z0); V3(X0 + i * st, Y0 + j * st, z1); }
+    }
+  }
+  const eg = new THREE.BufferGeometry(); eg.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
+  massGrp.add(new THREE.LineSegments(eg, M.edge));
+  // 有 Revit 量體（M3-A-0003）就直接用它的牆與樓板
+  if (M3) boxAt(massGrp, 21.6, 0.4, 30.1, 7.9, LV.RF, LV.RF + 3.0, M.massG3);   // 屋突（M3-A-0003 量體沒有，照 G3 模型補）
+  if (M3) for (const [k, g] of Object.entries(M3)) {
+    const pos = new Float32Array(g.v.length);
+    for (let i = 0; i < g.v.length; i += 3) { const [X, Z] = P(g.v[i] / 100, g.v[i + 1] / 100); pos[i] = X; pos[i + 1] = g.v[i + 2] / 100; pos[i + 2] = Z; }
+    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setIndex(g.i);
+    geo.computeVertexNormals();
+    const m = new THREE.Mesh(geo, k === 'green' ? M.green : M.massG3); m.castShadow = m.receiveShadow = true; m.material.side = THREE.DoubleSide;
+    massGrp.add(m); massGrp.add(new THREE.LineSegments(new THREE.EdgesGeometry(geo, 30), M.edge));
+  }
+  // 細部模型的樓板：Revit 的板是梁與梁之間一塊一塊，直接畫會露出梁縫、看起來很碎。
+  // 用同一套網格把每層板補成完整一片（板外擴 0.4 m 蓋住梁頂），只畫外框線；樓梯、天窗等大開口保留
+  const grid = (slabs, R) => {
+    const rings = slabs.map(x => { const r = x.poly[0], xs = r.map(q => q[0]), ys = r.map(q => q[1]); return { r, x0: Math.min(...xs) - d, x1: Math.max(...xs) + d, y0: Math.min(...ys) - d, y1: Math.max(...ys) + d }; });
+    const G = new Uint8Array(NX * NY);
+    for (let i = 0; i < NX; i++) for (let j = 0; j < NY; j++) {
+      const x = X0 + (i + 0.5) * st, y = Y0 + (j + 0.5) * st;
+      if (rings.some(g => x >= g.x0 && x <= g.x1 && y >= g.y0 && y <= g.y1 && offs.some(([dx, dy]) => pip(x + dx, y + dy, g.r)))) G[j * NX + i] = 1;
+    }
+    return G;
+  };
+  const boxes = (G, parent, z0, z1, mat) => {
+    const used = new Uint8Array(NX * NY);
+    for (let j = 0; j < NY; j++) for (let i = 0; i < NX; i++) {
+      if (!G[j * NX + i] || used[j * NX + i]) continue;
+      let w = 0; while (i + w < NX && G[j * NX + i + w] && !used[j * NX + i + w]) w++;
+      let h = 1; while (j + h < NY) { let ok = true; for (let q = 0; q < w; q++) if (!G[(j + h) * NX + i + q] || used[(j + h) * NX + i + q]) { ok = false; break; } if (!ok) break; h++; }
+      for (let a = 0; a < h; a++) for (let q = 0; q < w; q++) used[(j + a) * NX + i + q] = 1;
+      boxAt(parent, X0 + i * st, Y0 + j * st, X0 + (i + w) * st, Y0 + (j + h) * st, z0, z1, mat, null);
+    }
+  };
+  const outlineAt = (G, zs, out) => {
+    const at = (i, j) => i >= 0 && j >= 0 && i < NX && j < NY && G[j * NX + i];
+    const W = (x, y, z) => { const [X, Z] = P(x, y); out.push(X, z, Z); };
+    for (let j = 0; j < NY; j++) for (let i = 0; i < NX; i++) {
+      if (!at(i, j)) continue;
+      const x = X0 + i * st, y = Y0 + j * st;
+      for (const [di, dj, ax, ay, bx, by] of [[-1, 0, 0, 0, 0, st], [1, 0, st, 0, st, st], [0, -1, 0, 0, st, 0], [0, 1, 0, st, st, st]])
+        if (!at(i + di, j + dj)) for (const z of zs) { W(x + ax, y + ay, z); W(x + bx, y + by, z); }
+    }
+  };
+  for (const lv of LV_NAMES) {
+    const arr = g3.slabs[lv] || [], z = LV[lv], line = [];
+    const Gs = grid(arr.filter(x => !x.t.includes('綠屋頂')), 1), Gg = grid(arr.filter(x => x.t.includes('綠屋頂')), 1);
+    for (let q = 0; q < Gs.length; q++) if (Gg[q]) Gs[q] = 0;   // 綠化區以綠屋頂為準
+    boxes(Gs, storeys[SI(lv)], z - 0.3, z + 0.006, M.slab); outlineAt(Gs, [z + 0.006, z - 0.3], line);
+    boxes(Gg, storeys[SI(lv)], z - 0.2, z + 0.306, M.green); outlineAt(Gg, [z + 0.306], line);
+    const lg = new THREE.BufferGeometry(); lg.setAttribute('position', new THREE.Float32BufferAttribute(line, 3));
+    storeys[SI(lv)].add(new THREE.LineSegments(lg, M.edge));
+  }
+  storeys.forEach(mergeGroup);
+  // 退台綠化：量體上也標出綠色
+  if (!M3) for (const lv of LV_NAMES) for (const sl of g3.slabs[lv] || []) if (sl.t.includes('綠屋頂')) {
+    const r = sl.poly[0], xs = r.map(q => q[0]), ys = r.map(q => q[1]);
+    flat(massGrp, Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys), M.green, LV[lv] + 0.03);
+  }
+}
+mergeGroup(massGrp);
+// 封面用的完整 Revit 模型（M3-A-0004 建築＋S-0004 結構＋L-0001 景觀＋M-0001 機電，IFC 轉 m3_full.bin，顏色照 Revit 材質）
+// 檔案較大，背景載入；載好前封面先顯示原本的模型
+const coverGrp = new THREE.Group(); bld.add(coverGrp); coverGrp.visible = false; let coverReady = false;
+function applyCover(c) {
+  const on = !!c?.cover && coverReady; coverGrp.visible = on;
+  storeys.forEach(g => g.visible = !c?.mass && !on);
+  shadowDirty = true;
+}
+Promise.all([fetch('m3_full.json').then(r => r.json()), fetch('m3_full.bin').then(r => r.arrayBuffer())]).then(([h, buf]) => {
+  const P16 = new Int16Array(buf, 0, h.posBytes / 2), I32 = new Uint32Array(buf, Math.ceil(h.posBytes / 4) * 4);
+  let vo = 0, io = 0;
+  for (const g of h.groups) {
+    const [r, gg, b, tr] = g.k.split(',').map(Number);
+    const pos = new Float32Array(g.nv * 3);
+    for (let i = 0; i < g.nv; i++) { const q = (vo + i) * 3, [X, Z] = P(P16[q] / 100, P16[q + 1] / 100); pos[i * 3] = X; pos[i * 3 + 1] = P16[q + 2] / 100; pos[i * 3 + 2] = Z; }
+    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    geo.setIndex(new THREE.BufferAttribute(I32.slice(io, io + g.ni), 1)); geo.computeVertexNormals();
+    const glass = tr > 0;
+    const mat = new THREE.MeshLambertMaterial({ color: new THREE.Color(`rgb(${r},${gg},${b})`), transparent: glass, opacity: 1 - tr, depthWrite: !glass, side: THREE.DoubleSide, flatShading: true });
+    const m = new THREE.Mesh(geo, mat); m.castShadow = !glass; m.receiveShadow = true; coverGrp.add(m);
+    if (!glass) coverGrp.add(new THREE.LineSegments(new THREE.EdgesGeometry(geo, 35), M.edge));
+    vo += g.nv; io += g.ni;
+  }
+  coverReady = true; try { applyCover(CH[cur]); } catch { }
+}).catch(() => { });
+// FRC 兩層高空間
+const frcGrp = new THREE.Group(); bld.add(frcGrp);
+boxAt(frcGrp, 30.2, 0.2, BW - 0.2, 14.8, LV['3F'] + 0.05, LV.RF - 0.1, M.frc, null); frcGrp.visible = false;
+
+/* ---------- 雨水回收（機電模型 M.pipes / M.items）：管線＋水流動畫 ---------- */
+const rainGrp = new THREE.Group(); scene.add(rainGrp); rainGrp.visible = false;
+const RAIN_COLOR = { '雨水': 0x2f7fc1, '雨水回收': 0x1f9e89 };
+const rainSegs = [];   // {a, b, len, sys}
+const RAIN = { tanks: [], vol: 0, down: 0 };
+{
+  const v3 = ([x, y, z]) => { const [X, Z] = P(x, y); return new THREE.Vector3(X, z, Z); };
+  const pipeMat = Object.fromEntries(Object.entries(RAIN_COLOR).map(([k, c]) => [k, new THREE.MeshLambertMaterial({ color: c })]));
+  for (const p of g3.M?.pipes || []) {
+    if (!RAIN_COLOR[p.sys]) continue;
+    const a = v3(p.a), b = v3(p.b), len = a.distanceTo(b);
+    if (len < 0.05) continue;
+    const r = Math.max(p.d * 1.6, 0.16);   // 畫粗一點才看得到
+    const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, len, 8), pipeMat[p.sys]);
+    m.position.copy(a).add(b).multiplyScalar(0.5);
+    m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), b.clone().sub(a).normalize());
+    rainGrp.add(m);
+    rainSegs.push({ a, b, len, sys: p.sys });
+    if (/落水管|立管/.test(p.n) && Math.abs(p.a[2] - p.b[2]) > 3) RAIN.down++;
+  }
+  const tankMat = new THREE.MeshLambertMaterial({ color: 0x5aa7de, transparent: true, opacity: 0.45, depthWrite: false });
+  const eqMat = new THREE.MeshLambertMaterial({ color: 0x2c5d7c });
+  for (const it of g3.M?.items || []) {
+    const tank = /^雨水回收池/.test(it.n), eq = /雨水回收沉水泵|雨水過濾井|澆灌控制器|魚菜共生 單缸/.test(it.n);
+    if (!tank && !eq) continue;
+    const [x0, y0, x1, y1] = it.r;
+    boxAt(rainGrp, x0, y0, x1, y1, it.z[0], it.z[1], tank ? tankMat : eqMat, tank ? M.edge : null);
+    if (tank) {
+      const v = +((it.n.match(/有效水體約\s*([\d.]+)/) || [])[1] || 0);
+      RAIN.tanks.push({ name: it.n.match(/^雨水回收池\s*\S/)[0].replace(/\s/g, ' '), v, x: (x0 + x1) / 2, y: (y0 + y1) / 2 }); RAIN.vol += v;
+    }
+  }
+}
+// 水流：每段管子上等距的小球，沿 a→b 移動
+const rainDrops = Object.fromEntries(Object.keys(RAIN_COLOR).map(sys => {
+  const segs = rainSegs.filter(q => q.sys === sys), n = segs.reduce((t, q) => t + Math.max(1, Math.floor(q.len / 1.2)), 0);
+  const I = new THREE.InstancedMesh(new THREE.SphereGeometry(0.3, 8, 6), new THREE.MeshBasicMaterial({ color: sys === '雨水' ? 0x9fd3ff : 0x7fe8d2 }), Math.max(n, 1));
+  rainGrp.add(I); return [sys, { I, segs }];
+}));
+let rainT = 0;
+function stepRain(dt) {
+  rainT += dt * 1.6;   // 每秒 1.6 m
+  const m4 = new THREE.Matrix4(), v = new THREE.Vector3();
+  for (const { I, segs } of Object.values(rainDrops)) {
+    let i = 0;
+    for (const q of segs) {
+      const k = Math.max(1, Math.floor(q.len / 1.2));
+      for (let j = 0; j < k; j++) {
+        const t = ((rainT / q.len) + j / k) % 1;
+        v.copy(q.a).lerp(q.b, t); I.setMatrixAt(i++, m4.makeTranslation(v.x, v.y, v.z));
+      }
+    }
+    I.instanceMatrix.needsUpdate = true;
+  }
+}
+
+/* 量體比選：第一量體、第二量體 A（示意，依 11/09 比選 PDF） */
+const cmp = new THREE.Group(); scene.add(cmp); cmp.visible = false;
+const m1 = new THREE.Group(), m2 = new THREE.Group(); cmp.add(m1, m2);
+boxAt(m1, 0, 0, 60, 30, 0, 15.5, M.mass);
+boxAt(m2, 0, 0, 60, 30, 0, 10, M.mass); boxAt(m2, 0, 0, 60, 25, 10, 13.8, M.mass); boxAt(m2, 0, 0, 60, 20, 13.8, 18.6, M.mass); boxAt(m2, 30, 0, 60, 15, 18.6, 21.3, M.mass);
+flat(m2, 0.5, 25.2, 59.5, 29.5, M.green, 10.05); flat(m2, 0.5, 20.2, 59.5, 24.8, M.green, 13.85);
+const GAP = 80; m1.position.x = -2 * GAP; m2.position.x = -GAP;
+
+/* ---------- 標籤 ---------- */
+const labels = [];
+function label(html, x, y, z, cls, sets) {
+  const el = document.createElement('div'); el.className = 'lbl ' + (cls || ''); el.innerHTML = html;
+  const o = new CSS2DObject(el); const [X, Z] = P(x, y); o.position.set(X, z, Z); scene.add(o);
+  labels.push({ o, sets: new Set(sets) }); o.visible = false; return o;
+}
+label('第七工廠（北）', 30, -13, 16, '', ['site']);
+label('第四工廠（南）', 30, 44, 15, '', ['site']);
+label('校內通路（西）<br><small>接北側大門</small>', -8, 12, 2, '', ['site']);
+label('北 4.64 m', 8, -2.3, 1, 'dim', ['site']);
+label('南 5.75 m', 8, 32.9, 1, 'dim', ['site']);
+label(`東 ${EAST_GAP} m`, (BW + 67.24) / 2, 15, 1, 'dim', ['site']);
+label(`建築外框 ${BW} × 30 m`, BW / 2, 15, 1.5, 'big', ['site', 'nomass']);
+const CMP_L = [label('<b>第一量體</b>4 層方盒<br><small>7,200 m²</small>', 30 - 2 * GAP, 15, 22, 'big', ['cmp']),
+label('<b>第二量體 A</b>南向退台<br><small>6,300 m²</small>', 30 - GAP, 15, 26, 'big', ['cmp']),
+label('<b>第三量體 G3</b>L 形退台 ✓<br><small>5,850 m²</small>', 30, 15, 24, 'big win', ['cmp'])];
+label('退台綠化', 6, 20, LV['3F'] + 2.5, '', ['green']);
+{ // A、B 底部連通，標成一組
+  const ab = RAIN.tanks.filter(t => /[AB]$/.test(t.name)), rest = RAIN.tanks.filter(t => !ab.includes(t));
+  const groups = [...rest.map(t => [t]), ...(ab.length ? [ab] : [])];
+  for (const g of groups) label(`<b>${g.length > 1 ? '雨水回收池 ' + g.map(t => t.name.slice(-1)).join('＋') : g[0].name}</b><br><small>約 ${g.reduce((a, t) => a + t.v, 0)} m³</small>`,
+    g.reduce((a, t) => a + t.x, 0) / g.length, g.reduce((a, t) => a + t.y, 0) / g.length, -4.2, 'big', ['rain']);
+}
+if (g3.M) {
+  label('過濾井<br><small>攔污＋初期雨水棄流</small>', 4, -3, 1.5, '', ['rain']);
+  label('4F 魚菜共生', 12.7, 11.5, LV['4F'] + 2.2, '', ['rain']);
+  label('屋頂澆灌控制器<br><small>→ 花台、屋頂花園滴灌</small>', 34.4, 20.9, LV.RF + 2.4, '', ['rain']);
+}
+label('退台綠化', 15, 7, LV['4F'] + 2.5, '', ['green']);
+label('FRC 兩層高', 45, 7.5, LV['4F'] + 1, '', ['frc']);
+label('屋頂光電', 40, 6, H + 2, '', ['pv']);
+// 動線（基地章）：校門 → 大樓、大樓 → 宿舍（資料座標，沿校內通路示意）
+const ROUTES = [
+  { name: 'gate', color: 0x3f6fa8, pts: [[-9.4, 130.3], [-6, 120], [-6, -2.3], [20.25, -2.3], [20.25, -0.5]] },
+  { name: 'dorm', color: 0xd9902b, pts: [[BW + 0.5, 15], [63.5, 15], [63.5, 116], [150, 116], [150, 215], [168.5, 215]] },
+  { name: 'station', color: 0x6f9a4c, pts: [[-93.3, 431.4], [-32.9, 436.0], [-30.1, 393.6], [-27.8, 333.8], [-25.1, 209.7], [-24.5, 129.1], [-9.4, 130.3]] },
+];
+const routeGrp = new THREE.Group(); world.add(routeGrp); routeGrp.visible = false;
+const walkers = [];
+const routeLen = {};
+for (const r of ROUTES) {
+  const v = r.pts.map(([x, y]) => { const [X, Z] = P(x, y); return new THREE.Vector3(X, 0.6, Z); });
+  const path = new THREE.CurvePath(); for (let i = 0; i < v.length - 1; i++) path.add(new THREE.LineCurve3(v[i], v[i + 1]));
+  const mat = new THREE.MeshBasicMaterial({ color: r.color });
+  routeGrp.add(new THREE.Mesh(new THREE.TubeGeometry(path, 200, 0.7, 8, false), mat));
+  for (const e of [v[0], v[v.length - 1]]) { const d = new THREE.Mesh(new THREE.CylinderGeometry(2.2, 2.2, 0.6, 20), mat); d.position.copy(e); routeGrp.add(d); }
+  const L = path.getLength(); routeLen[r.name] = L;
+  for (let k = 0; k < Math.max(3, Math.round(L / 45)); k++) { const w = new THREE.Mesh(new THREE.SphereGeometry(1.3, 12, 8), mat); routeGrp.add(w); walkers.push({ w, path, u: k / Math.max(3, Math.round(L / 45)), L }); }
+}
+const walkMin = L => Math.max(1, Math.round(L / 1.3 / 60));
+label(`校門<br><small>到大樓約 ${Math.round(routeLen.gate / 10) * 10} m・步行 ${walkMin(routeLen.gate)} 分</small>`, -9.4, 130.3, 4, 'route', ['route']);
+label(`鄰近車站<br><small>到校門約 ${Math.round(routeLen.station / 10) * 10} m・步行 ${walkMin(routeLen.station)} 分</small>`, -93.3, 431.4, 4, 'route green', ['route']);
+label(`宿舍<br><small>從大樓約 ${Math.round(routeLen.dorm / 10) * 10} m・步行 ${walkMin(routeLen.dorm)} 分</small>`, 210, 230, 21, 'route warm', ['route']);
+function stepWalkers(dt) { for (const k of walkers) { k.u = (k.u + dt * 6 / k.L) % 1; const q = k.path.getPointAt(Math.min(k.u, 0.999)); if (q) k.w.position.copy(q); k.w.position.y = 1.2; } }
+// 量體範圍虛線
+const outline = (() => {
+  const pts = [[0, 0], [BW, 0], [BW, 30], [0, 30], [0, 0]].map(([x, y]) => { const [X, Z] = P(x, y); return new THREE.Vector3(X, 0.15, Z); });
+  const l = new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), M.dash); l.computeLineDistances(); scene.add(l); return l;
+})();
+// 退距標示線
+const dimLines = new THREE.Group(); scene.add(dimLines);
+for (const [a, b] of [[[8, -4.64], [8, 0]], [[8, 30], [8, 35.75]], [[BW, 15], [67.24, 15]]]) {
+  const pts = [a, b].map(([x, y]) => { const [X, Z] = P(x, y); return new THREE.Vector3(X, 0.2, Z); });
+  const l = new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), M.dash); l.computeLineDistances(); dimLines.add(l);
+}
+
+/* ---------- 太陽（台北，北緯 25.05°） ---------- */
+const LAT = 25.05 * Math.PI / 180;
+function sunDir(declDeg, hour) {
+  const d = declDeg * Math.PI / 180, Hh = (hour - 12) * 15 * Math.PI / 180;
+  const sinA = Math.sin(LAT) * Math.sin(d) + Math.cos(LAT) * Math.cos(d) * Math.cos(Hh);
+  const alt = Math.asin(sinA);
+  const az = Math.atan2(Math.sin(Hh), Math.cos(Hh) * Math.sin(LAT) - Math.tan(d) * Math.cos(LAT)) + Math.PI; // 由北順時針
+  const e = Math.sin(az) * Math.cos(alt), n = Math.cos(az) * Math.cos(alt);
+  const v = EAST.clone().multiplyScalar(e).addScaledVector(NORTH, n); v.y = Math.sin(alt);
+  return { v, alt, az: az * 180 / Math.PI };
+}
+const sunPath = new THREE.Group(); scene.add(sunPath); sunPath.visible = false;
+const sunBall = new THREE.Mesh(new THREE.SphereGeometry(2.6, 20, 12), new THREE.MeshBasicMaterial({ color: 0xf0aa45 }));
+sunPath.add(sunBall);
+// 日照章：真實太陽軌跡（粗線＋整點刻度），另一個季節淡淡畫出來對照；地面畫方位圈
+const SUN_R = 85;
+let pathObjs = [];
+const sunTags = [];   // CSS2D 標籤要自己跟著 sunPath 顯示／隱藏
+function sunTag(text, pos, cls) {
+  const el = document.createElement('div'); el.className = 'lbl ' + cls; el.textContent = text;
+  const o = new CSS2DObject(el); o.position.copy(pos); sunPath.add(o); sunTags.push(o); return o;
+}
+function showSunPath(on) { sunPath.visible = on; for (const t of sunTags) t.visible = on; }
+const sunMat = new THREE.MeshBasicMaterial({ color: 0xe0962e });
+const sunMatFaint = new THREE.LineDashedMaterial({ color: 0xd9902b, dashSize: 2.5, gapSize: 2, transparent: true, opacity: 0.5 });
+{ // 方位圈（不隨季節變）
+  const ring = []; for (let i = 0; i <= 180; i++) { const a = i / 180 * Math.PI * 2; ring.push(EAST.clone().multiplyScalar(Math.cos(a) * SUN_R).addScaledVector(NORTH, Math.sin(a) * SUN_R).setY(0.4)); }
+  sunPath.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(ring), new THREE.LineBasicMaterial({ color: 0x8a8a82, transparent: true, opacity: 0.6 })));
+  const tick = []; for (let k = 0; k < 24; k++) { const a = k / 24 * Math.PI * 2, d = EAST.clone().multiplyScalar(Math.cos(a)).addScaledVector(NORTH, Math.sin(a)), r0 = k % 6 ? SUN_R - 2 : SUN_R - 5;
+    tick.push(d.clone().multiplyScalar(r0).setY(0.4), d.clone().multiplyScalar(SUN_R).setY(0.4)); }
+  sunPath.add(new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(tick), new THREE.LineBasicMaterial({ color: 0x8a8a82, transparent: true, opacity: 0.6 })));
+  [['北', NORTH], ['東', EAST], ['南', NORTH.clone().negate()], ['西', EAST.clone().negate()]].forEach(([t, d]) => sunTag(t, d.clone().multiplyScalar(SUN_R + 7).setY(0.5), 'dim compass'));
+}
+showSunPath(false);
+function bindSunbox() {
+  const sb = document.getElementById('sunbox'); if (!sb || sunAnim === null) return;
+  const st = sunTimes(sunAnim), r = sb.querySelector('input'), b = sb.querySelector('button');
+  r.min = st.rise; r.max = st.set; r.step = 1 / 60; r.value = sunHour;
+  sb.querySelector('[data-v=day]').textContent = `${sunAnim > 0 ? '夏至' : '冬至'}：日出 ${hm(st.rise)}，日落 ${hm(st.set)}，日照約 ${(st.set - st.rise).toFixed(1)} 小時`;
+  const sync = () => { b.textContent = sunPlay ? '❚❚' : '▶'; b.setAttribute('aria-label', sunPlay ? '暫停' : '播放'); };
+  b.onclick = () => { sunPlay = !sunPlay; sync(); }; sync();
+  r.oninput = () => { sunPlay = false; sunHour = +r.value; sync(); };
+}
+function buildSunPath(decl) {
+  for (const o of pathObjs) { sunPath.remove(o); if (o.isCSS2DObject) { o.element.remove(); sunTags.splice(sunTags.indexOf(o), 1); } }
+  pathObjs = [];
+  for (const dc of [23.44, -23.44]) {
+    const pts = []; for (let h = 4; h <= 20; h += 0.05) { const q = sunDir(dc, h); if (q.alt > 0) pts.push(q.v.clone().multiplyScalar(SUN_R)); }
+    if (dc === decl) {
+      const curve = new THREE.CatmullRomCurve3(pts);
+      pathObjs.push(new THREE.Mesh(new THREE.TubeGeometry(curve, 240, 0.55, 8, false), sunMat));
+      for (let h = 5; h <= 19; h++) { const q = sunDir(dc, h); if (q.alt <= 0.02) continue;
+        const p = q.v.clone().multiplyScalar(SUN_R);
+        const dot = new THREE.Mesh(new THREE.SphereGeometry(h % 2 ? 0.9 : 1.4, 12, 8), sunMat); dot.position.copy(p); pathObjs.push(dot);
+        if (h % 2 === 0) pathObjs.push(sunTag(String(h), p.clone().multiplyScalar(1.09), 'dim hour')); }
+    } else {
+      const l = new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), sunMatFaint); l.computeLineDistances(); pathObjs.push(l);
+      pathObjs.push(sunTag(dc > 0 ? '夏至' : '冬至', sunDir(dc, 12).v.clone().multiplyScalar(SUN_R + 5), 'dim hour faint'));
+    }
+  }
+  for (const o of pathObjs) if (!o.isCSS2DObject) sunPath.add(o);
+  showSunPath(true);
+}
+// 日出、日落（小時）
+function sunTimes(decl) { const d = decl * Math.PI / 180, H0 = Math.acos(-Math.tan(LAT) * Math.tan(d)) * 12 / Math.PI; return { rise: 12 - H0, set: 12 + H0 }; }
+const hm = h => { const t = Math.round(h * 60); return `${String(Math.floor(t / 60)).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}`; };
+const DIRS = ['北', '北北東', '東北', '東北東', '東', '東南東', '東南', '南南東', '南', '南南西', '西南', '西南西', '西', '西北西', '西北', '北北西'];
+let sunPlay = true;
+const DEFAULT_SUN = sunDir(10, 14.5).v;
+
+/* ---------- 風（東北風） ---------- */
+const WN = 520, windPos = new Float32Array(WN * 18), windData = [];
+const windGeo = new THREE.BufferGeometry(); windGeo.setAttribute('position', new THREE.BufferAttribute(windPos, 3));
+const wind = new THREE.LineSegments(windGeo, new THREE.LineBasicMaterial({ color: 0x3f6fa8, transparent: true, opacity: 0.7 }));
+wind.visible = false; scene.add(wind);
+const WD = EAST.clone().add(NORTH).multiplyScalar(-1).normalize(); // 從東北吹向西南（真北）
+function resetW(i, first) {
+  const side = (Math.random() - 0.5) * 220, along = first ? (Math.random() - 0.5) * 220 : -110 - Math.random() * 20;
+  windData[i] = { p: new THREE.Vector3(-WD.z * side + WD.x * along, 1 + Math.random() * 26, WD.x * side + WD.z * along), v: 0.5 + Math.random() * 0.5 };
+}
+for (let i = 0; i < WN; i++) resetW(i, true);
+// 建築高度（依各層樓板外框）＋氣流前看：前方 28 m 內有建築就以約 1:3 的斜率提早抬升（弧形）
+const LV_ORDER = Object.keys(outlines).sort((a, b) => LV[a] - LV[b]);
+function topAtExact(x, y) { let h = 0; for (const lv of LV_ORDER) if (LV[lv] > h && inside(x, y, outlines[lv])) h = LV[lv]; return h ? Math.max(h, LV['2F']) : 0; }
+// 風場每格要查約 8,000 次建築高度：先在建築外框範圍內建 0.5 m 高度網格，之後查表（結果相同、省下大量 CPU）
+const TOP_G = (() => {
+  const xs = [], ys = []; for (const lv of LV_ORDER) for (const r of outlines[lv]) for (const [x, y] of r) { xs.push(x); ys.push(y); }
+  if (!xs.length) return null;
+  const st = 0.5, x0 = Math.min(...xs) - st, y0 = Math.min(...ys) - st, nx = Math.ceil((Math.max(...xs) - x0) / st) + 2, ny = Math.ceil((Math.max(...ys) - y0) / st) + 2;
+  return { st, x0, y0, nx, ny, h: null };
+})();
+function topAt(x, y) {
+  const G = TOP_G; if (!G) return 0;
+  const i = Math.round((x - G.x0) / G.st), j = Math.round((y - G.y0) / G.st);
+  if (i < 0 || j < 0 || i >= G.nx || j >= G.ny) return 0;
+  if (!G.h) { G.h = new Float32Array(G.nx * G.ny); for (let b = 0; b < G.ny; b++) for (let a = 0; a < G.nx; a++) G.h[b * G.nx + a] = topAtExact(G.x0 + a * G.st, G.y0 + b * G.st); }
+  return G.h[j * G.nx + i];
+}
+function flowWant(X, Z, base) {
+  let want = base;
+  for (let d = 0; d <= 28; d += 2) { const h = topAt(X + WD.x * d + OX, Z + WD.z * d + OY); if (h) want = Math.max(want, h + 3 - d * 0.33); }
+  return want;
+}
+// 主要流線（06 風舒適）：模擬幾條代表性的風，畫成粗線＋箭頭，並標出抬升與背風區
+const flowGrp = new THREE.Group(); scene.add(flowGrp); flowGrp.visible = false;
+const flowMat = new THREE.MeshBasicMaterial({ color: 0xd9902b }), flowMat2 = new THREE.MeshBasicMaterial({ color: 0xd9902b, transparent: true, opacity: 0.45 });
+const SIDE = new THREE.Vector3(-WD.z, 0, WD.x), CEN = new THREE.Vector3(...P(30, 15).flatMap((v, i) => i ? [0, v] : [v]));
+let flowRise = null, flowTop = null;
+for (const [off, base, main] of [[-20, 3, 0], [-8, 4, 1], [4, 3, 1], [16, 5, 0], [-32, 3, 0], [28, 3, 0]]) {
+  const pts = []; let p = CEN.clone().addScaledVector(SIDE, off).addScaledVector(WD, -95); p.y = base; let y = base, maxY = base;
+  for (let s = 0; s <= 190; s++) {
+    const want = flowWant(p.x, p.z, base); y += (want - y) * (want > y ? 0.16 : 0.045);
+    if (s % 3 === 0) pts.push(new THREE.Vector3(p.x, y, p.z));
+    if (main && !flowRise && y > base + 0.8) flowRise = new THREE.Vector3(p.x, y + 1.5, p.z);
+    if (main && y > maxY) { maxY = y; if (off === -8) flowTop = new THREE.Vector3(p.x, y + 2, p.z); }
+    p.addScaledVector(WD, 1);
+  }
+  const curve = new THREE.CatmullRomCurve3(pts), mat = main ? flowMat : flowMat2;
+  flowGrp.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 160, main ? 0.32 : 0.22, 6, false), mat));
+  for (const u of [0.3, 0.62, 0.99]) { // 箭頭
+    const pos = curve.getPointAt(u), tan = curve.getTangentAt(u);
+    const c = new THREE.Mesh(new THREE.ConeGeometry(main ? 1.1 : 0.8, main ? 3 : 2.2, 10), mat);
+    c.position.copy(pos); c.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), tan); flowGrp.add(c);
+  }
+}
+{ // 風向流線標註（位置由流線模擬結果決定）
+  const toData3 = v => [v.x + OX, v.z + OY, v.y];
+  if (flowRise) { const [x, y, z] = toData3(flowRise); label('迎風面<br><small>氣流被抬升</small>', x, y, z, 'flow', ['flow']); }
+  if (flowTop) { const [x, y, z] = toData3(flowTop); label('越過屋頂', x, y, z, 'flow', ['flow']); }
+  label('背風面退台綠化<br><small>風速降低・靜坐等級</small>', -3, 30, LV['3F'] + 1, 'flow calm', ['flow']);
+  const [ux, uy] = toData3(CEN.clone().addScaledVector(WD, -70)); label('東北風 NE 45°', ux, uy, 6, 'flow', ['flow']);
+}
+const _wt = new THREE.Vector3();
+function stepWind(dt) {
+  const hasB = bld.visible && bldAlpha > 0.5;
+  for (let i = 0; i < WN; i++) {
+    const w = windData[i], sp = w.v * 28 * dt, p = w.p;
+    p.addScaledVector(WD, sp);
+    const y0 = p.y;
+    if (hasB) {
+      const base = w.base ?? (w.base = p.y), want = flowWant(p.x, p.z, base);
+      p.y += (want - p.y) * Math.min(1, sp * (want > p.y ? 0.16 : 0.045));
+    }
+    w.vy = (p.y - y0) / Math.max(sp, 1e-3);
+    if (p.dot(WD) > 115) resetW(i, false);
+    const t = _wt.copy(WD).multiplyScalar(4 + w.v * 4); t.y = (w.vy || 0) * t.length();
+    // 線段＋箭頭（兩條斜邊）
+    const hx = t.x * 0.22, hz = t.z * 0.22, sx = -t.z * 0.12, sz = t.x * 0.12;
+    const hy = t.y * 0.22;
+    windPos.set([p.x, p.y, p.z, p.x - t.x, p.y - t.y, p.z - t.z,
+      p.x, p.y, p.z, p.x - hx + sx, p.y - hy, p.z - hz + sz,
+      p.x, p.y, p.z, p.x - hx - sx, p.y - hy, p.z - hz - sz], i * 18);
+  }
+  windGeo.attributes.position.needsUpdate = true;
+}
+
+/* ---------- 主題 ---------- */
+const root = document.documentElement;
+let theme = (() => { try { return localStorage.getItem('showcase-theme'); } catch { return null; } })() || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+let forceNight = false;
+const PAL = {
+  light: { bg: 0xebebe7, ground: 0xe4e4df, garden: 0xd3dcc6, road: 0xd2d2cc, ctx: 0xf4f4f1, slab: 0xf7f7f4, ext: 0xf2f2ee, int: 0xe7e7e2, win: 0x9fb3bf, winE: 0x000000, edge: 0x55554f, ctxEdge: 0x9a9a92, hemi: 1.15, sun: 2.1, leaf: 0x86ad5c, green: 0x8fb46a },
+  dark: { bg: 0x16181b, ground: 0x1d2024, garden: 0x1f2a22, road: 0x2a2d31, ctx: 0x2a2d32, slab: 0x34373c, ext: 0x2e3136, int: 0x3a3d42, win: 0xffc66b, winE: 0xffb648, edge: 0x6c6f74, ctxEdge: 0x4a4d52, hemi: 0.45, sun: 0.35, leaf: 0x3d5a35, green: 0x3f5f37 },
+};
+function applyPalette() {
+  const night = theme === 'dark' || forceNight, p = PAL[night ? 'dark' : 'light'];
+  scene.background = new THREE.Color(p.bg); scene.fog.color.set(p.bg);
+  for (const k of ['ground', 'garden', 'road', 'ctx', 'slab', 'ext', 'int', 'leaf', 'green']) M[k].color.set(p[k]);
+  M.mass.color.set(p.ext); M.massG3.color.set(p.ext);
+  M.win.color.set(p.win); M.win.emissive.set(p.winE); M.win.emissiveIntensity = night ? 1.3 : 0;
+  M.edge.color.set(p.edge); M.ctxEdge.color.set(p.ctxEdge);
+  hemi.intensity = p.hemi; sun.intensity = p.sun;
+  GM.road.color.set(night ? 0x2c3035 : 0xfbfbf8); GM.deck.color.set(night ? 0x30343a : 0xf6f6f2); GM.green.color.set(night ? 0x1f2a22 : 0xd2dcc3);
+  GM.pitch.color.set(night ? 0x26292d : 0xddd8ca); GM.water.color.set(night ? 0x1c2630 : 0xc5d5df);
+  hemi.groundColor.set(night ? 0x202326 : 0xcfcfc6);
+}
+function setTheme(t) { theme = t; root.dataset.theme = t; try { localStorage.setItem('showcase-theme', t); } catch { } applyPalette(); }
+setTheme(theme);
+
+/* ---------- 相機 ---------- */
+function camPose(az, el, dist, tx = 0, ty = 6, tz = 0) {
+  const a = az * Math.PI / 180, e = el * Math.PI / 180;
+  const narrow = innerWidth < 900 || innerHeight > innerWidth;
+  const d = dist * (narrow ? 1.45 : 1);
+  // 旋轉中心固定在建築上；讓出文字區改用 setViewOffset 平移畫面（見 resize）
+  const tt = new THREE.Vector3(tx, ty, tz);
+  return { pos: new THREE.Vector3(tt.x + d * Math.sin(a) * Math.cos(e), tt.y + d * Math.sin(e), tt.z + d * Math.cos(a) * Math.cos(e)), tgt: tt };
+}
+let camAnim = null;
+// 轉場：以目標點為中心沿球面轉（方位角走最短方向、距離用對數內插），不會直線穿過建築或突然拉遠拉近；轉得越多時間越長
+const sph = (p, t) => { const o = p.clone().sub(t), r = o.length(); return { r, az: Math.atan2(o.x, o.z), el: Math.asin(Math.max(-1, Math.min(1, o.y / r))) }; };
+function flyTo(pose, dur) {
+  const a = sph(camera.position, controls.target), b = sph(pose.pos, pose.tgt);
+  let dAz = b.az - a.az; while (dAz > Math.PI) dAz -= 2 * Math.PI; while (dAz < -Math.PI) dAz += 2 * Math.PI;
+  const span = Math.abs(dAz) * 180 / Math.PI + Math.abs(b.el - a.el) * 180 / Math.PI + Math.abs(Math.log(b.r / a.r)) * 40 + controls.target.distanceTo(pose.tgt) * 0.3;
+  camAnim = { a, dAz, b, t0: controls.target.clone(), t1: pose.tgt.clone(), s: performance.now(), dur: dur ?? Math.min(3400, Math.max(1500, 1300 + span * 12)) };
+}
+
+/* ---------- 章節 ---------- */
+const bar = (name, val, max, txt, hl) => `<div class="bar${hl ? ' hl' : ''}"><span>${name}</span><span class="t"><i style="width:${Math.max(2, val / max * 100)}%"></i></span><span class="n">${txt}</span></div>`;
+const stat = (v, u, k, hl) => `<div class="stat${hl ? ' hl' : ''}"><div class="v">${v}<small>${u}</small></div><div class="k">${k}</div></div>`;
+const IMG_V = '20261206j';   // 換圖時改這個，避免瀏覽器用舊的快取圖
+const fig = (src, cap) => `<figure data-src="img/${src}.jpg?v=${IMG_V}" data-cap="${cap}"><img src="img/${src}.jpg?v=${IMG_V}" alt="${cap}" loading="lazy"><figcaption>${cap}</figcaption></figure>`;
+const eb = (i, txt) => `<div class="eyebrow"><span class="no">${String(i).padStart(2, '0')}</span>${txt}</div>`;
+
+// 各材料近 12 個月成本：目前數量 × 每月單價（混凝土用逐月單價；鋼筋、模板、紅磚 = 目前成本 × 該月指數 ÷ 最新月指數）
+const TREND = (() => {
+  if (!HIST_G3.length) return null;
+  const months = HIST_G3.map(h => h.month), last = months[months.length - 1];
+  const ex = D?.calc?.extra_index || {};
+  const scaled = (cur, sr) => (!cur || !sr || sr[last] == null || months.some(m => sr[m] == null)) ? null : months.map(m => cur * sr[m] / sr[last]);
+  const mats = [
+    { label: '混凝土', color: '#3f8fb0', vals: HIST_G3.map(h => h.cost) },
+    { label: '鋼筋', color: '#d9902b', vals: SHOW_REBAR ? scaled(X.rebarCost, D?.calc?.rebar_index) : null },
+    { label: '模板', color: '#6f9a4c', vals: scaled(X.fwCost, ex.formwork?.series) },
+    { label: '紅磚', color: '#b5523b', vals: scaled(X.brCost, ex.brick?.series) },
+  ].filter(m => m.vals);
+  const total = months.map((_, i) => mats.reduce((t, m) => t + m.vals[i], 0));
+  const all = [...mats, { label: '合計', color: 'var(--ink)', vals: total, dash: true }];
+  for (const m of all) { m.pct = m.vals.map(v => (v / m.vals[0] - 1) * 100); m.last = m.pct[m.pct.length - 1]; }
+  return { months, all, total };
+})();
+function sparkSVG() {
+  if (!TREND) return '';
+  const W = 440, Hh = 150, ps = TREND.all.flatMap(m => m.pct), mn = Math.min(0, ...ps), mx = Math.max(0, ...ps), n = TREND.months.length;
+  const Y = v => 12 + (1 - (v - mn) / (mx - mn || 1)) * (Hh - 30);
+  const line = m => m.pct.map((v, i) => (i ? 'L' : 'M') + (i / (n - 1) * W).toFixed(1) + ' ' + Y(v).toFixed(1)).join(' ');
+  const sg = v => (v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(v).toFixed(1) + '%';
+  return `<svg class="spark" viewBox="0 0 ${W} ${Hh + 10}" preserveAspectRatio="none" role="img" aria-label="近 12 個月各材料成本走勢" style="height:160px">
+    <line x1="0" x2="${W}" y1="${Y(0)}" y2="${Y(0)}" stroke="var(--line)" stroke-width="1" vector-effect="non-scaling-stroke"/>
+    <text x="${W}" y="${Y(0) - 4}" font-size="10" fill="var(--muted)" text-anchor="end" font-family="IBM Plex Mono">0%</text>
+    ${TREND.all.map(m => `<path d="${line(m)}" fill="none" stroke="${m.color}" stroke-width="${m.dash ? 2.5 : 2}" ${m.dash ? 'stroke-dasharray="6 4"' : ''} vector-effect="non-scaling-stroke"/>
+    <circle cx="${W}" cy="${Y(m.last)}" r="3.5" fill="${m.color}"/>`).join('')}
+    <text x="0" y="${Hh + 10}" font-size="11" fill="var(--muted)" font-family="IBM Plex Mono">${TREND.months[0]}</text>
+    <text x="${W}" y="${Hh + 10}" font-size="11" fill="var(--muted)" text-anchor="end" font-family="IBM Plex Mono">${TREND.months[n - 1]}</text>
+  </svg>
+  <div class="legend" style="margin-top:10px">${TREND.all.map(m => `<span><i style="background:${m.color}"></i>${m.label} ${sg(m.last)}</span>`).join('')}</div>`;
+}
+
+const totalCarbon = X.concC + (SHOW_REBAR ? X.rebarC : 0) + X.fwC + X.brC;
+const COSTS = [['混凝土', X.conc], ['鋼筋', SHOW_REBAR ? X.rebarCost : 0], ['模板', X.fwCost], ['紅磚', X.brCost], ['綠化', X.grCost], ['太陽能', SOLAR ? SOLAR.cost : 0]].filter(c => c[1] > 0);
+const costTotal = COSTS.reduce((t, c) => t + c[1], 0);
+// 08 量體比選：三案都用 G3 現行模型的每 m² 結構與主要建材成本 × 各案總樓地板
+const COST_M2 = costTotal / GFA_TOTAL, CMP_GFA = [7200, 6300, 5850], CMP_COST = CMP_GFA.map(a => a * COST_M2);
+CMP_L.forEach((o, i) => { const sm = o.element.querySelector('small'); if (sm) sm.textContent = `${fmt(CMP_GFA[i])} m² · 約 ${fmt(CMP_COST[i] / 1e4)} 萬`; });
+const els = V.elements || {};
+const volMax = Math.max(...['floors', 'columns', 'beams'].map(k => (els[k] || {}).volume || 0));
+
+// 日照章：夏至／冬至切換
+const SEASON = {
+  summer: { decl: 23.44, cam: [5, 32, 430, 0, 22, 0], sets: [], body: `
+    <h2>夏至：<br>全區日照 9 小時以上</h2>
+    <p class="lead">台灣夏天太陽幾乎在頭頂，兩側工廠的陰影短，基地<em>不缺日照，反而要防曬</em>。右邊是依台北緯度即時算的太陽軌跡與陰影。</p>
+    <div class="rule"></div>
+    <div class="figs">${fig('sun-summer-g3', 'Forma 日照時數｜夏至（G3）')}${fig('micro-july-g3', 'Forma 微氣候｜七月正午氣溫（G3）')}</div>` },
+  winter: { decl: -23.44, cam: [5, 32, 430, 0, 22, 0], sets: ['green'], body: `
+    <h2>冬至：<br>退台綠化還有 5～7 小時陽光</h2>
+    <p class="lead">冬天太陽低，南側第四工廠的影子拉長。G3 的<em>退台朝南</em>，冬至時離地 10.6 m 的 3F 退台仍有 5～7 小時日照，冬天坐在退台也曬得到太陽。</p>
+    <div class="rule"></div>
+    <div class="figs">${fig('sun-winter-g3', 'Forma 日照時數｜冬至（G3）')}${fig('micro-dec-g3', 'Forma 微氣候｜十二月午後氣溫（G3）')}</div>` },
+};
+function setSeason(key) {
+  const z = SEASON[key];
+  panel.querySelectorAll('[data-season]').forEach(b => b.classList.toggle('on', b.dataset.season === key));
+  document.getElementById('seasonBody').innerHTML = z.body;
+  panel.querySelectorAll('figure').forEach(f => f.onclick = () => openLB(f.dataset.src, f.dataset.cap));
+  for (const l of labels) l.o.visible = z.sets.some(s => l.sets.has(s));
+  buildSunPath(z.decl); sunAnim = z.decl; sunHour = sunTimes(z.decl).rise; sunPlay = true; bindSunbox();
+  const [az, el, dist, tx, ty, tz] = z.cam; flyTo(camPose(az, el, dist, tx, ty, tz));
+}
+const CH = [
+  { k: '封面', cam: [-38, 28, 135, 0, 6, 0], rot: true, cover: true, sets: ['route'], routes: true, html: () => `
+    ${eb(0, '校內綠地基地')}
+    <h1>技能選手<br>訓練大樓</h1>
+    <p class="lead">${TITLE_SUB}</p>
+    <p class="sub">以 BIM 分析引導設計：基地日照、風與微氣候分析 → 三量體比選 → 用 Revit 明細表與政府開放資料自動估算成本與碳排。</p>
+    <div class="rule"></div>
+    <div class="stats">${stat(BW + '×30', 'm', '建築外框')}${stat(fmt(GFA_TOTAL), 'm²', 'G3 總樓地板')}${stat(H.toFixed(1), 'm', '4 層，屋頂高度')}</div>
+    <p class="hint">按 → 或空白鍵開始，F 全螢幕；三維畫面可拖曳旋轉、雙指縮放。</p>` },
+
+  { k: '緣起', cam: [-35, 26, 185], night: true, sets: [], dur: 14, html: () => `
+    ${eb(1, '選手訓練現況問卷｜7 科')}
+    <h2>晚上八點以後，<br>工廠的燈還亮著</h2>
+    <p class="lead">我們發問卷給各科選手：大家幾乎每週練 3 天以上、多數練到晚上八點以後，但選手區分散在各科工廠。把選手集中到一棟<em>能單獨開放、晚上統一管理</em>的訓練大樓，比分散在各科更安全。</p>
+    <div class="rule"></div>
+    <div class="bars">
+      ${bar('練到 20:00 以後', 77, 100, '77%', true)}
+      ${bar('每週練 3 天以上', 95, 100, '95%')}
+      ${bar('假日幾乎每週回校', 55, 100, '55%')}
+      ${bar('住校', 32, 100, '32%')}
+      ${bar('練到 22:00 以後', 27, 100, '27%')}
+    </div>
+    <p class="note">資料來源：2026-11-09～11-13 各科選手 Google 表單問卷。</p>` },
+
+  { k: '基地', cam: [178, 42, 840, -40, 0, 100], sets: ['site', 'route'], dims: true, routes: true, bld: 0.25, html: () => `
+    ${eb(2, '基地條件｜校內綠地')}
+    <h2>夾在兩棟工廠之間的<br>一塊花園</h2>
+    <p class="lead">建築外框 ${BW} × 30 m，北側離第七工廠約 4.64 m、南側離第四工廠約 5.75 m，東側約 ${EAST_GAP} m。大門與冷凍科剪床的吊裝口都在<em>北側</em>，運貨與吊裝從北側進出。</p>
+    <div class="rule"></div>
+    <div class="stats">${stat('93,517', 'm²', '校地（全校同一基地）')}${stat('35 / 240', '%', '法定建蔽 / 容積')}${stat('≥ 50', '%', '綠覆率')}</div>
+    <div class="legend" style="margin-top:16px"><span><i style="background:var(--green)"></i>鄰近車站 → 校門 ${Math.round(routeLen.station / 10) * 10} m</span><span><i style="background:var(--blue)"></i>校門 → 大樓 ${Math.round(routeLen.gate / 10) * 10} m</span><span><i style="background:var(--accent)"></i>大樓 → 宿舍 ${Math.round(routeLen.dorm / 10) * 10} m</span></div>
+    <p class="sub" style="margin-top:18px">全校現況建蔽約 25.75%、容積約 97.25%；加上選手大樓後約 27.6%、102.8%，仍在 35%／240% 以內。南北與工廠間距 4.64 m、5.75 m（3～6 m），依建築技術規則第 110 條第 4 款，外牆需半小時以上防火時效，開口設防火門窗。</p>
+    <p class="note">資料來源：校地面積、法定與現況建蔽率、容積率依本校〈校園規劃資訊〉（113.03.28，高職用地）；綠覆率依〈臺北市建築物暨法定空地綠化實施要點〉第 3 條；防火間隔依《建築技術規則》建築設計施工編第 110 條（全國法規資料庫 law.moj.gov.tw）；周邊建物 © OpenStreetMap 貢獻者（openstreetmap.org，ODbL）。</p>` },
+
+  { k: '日照', cam: [5, 32, 430, 0, 22, 0], sets: [], mass: true, sunAnim: 23.44, season: true, dur: 20, html: () => `
+    ${eb(3, '日照分析｜夏至 6/21・冬至 12/21')}
+    <div class="seasons"><button data-season="summer" class="on">夏至 6/21</button><button data-season="winter">冬至 12/21</button></div>
+    <div class="sunbox" id="sunbox">
+      <div class="sunstats"><div><b data-v="t">--:--</b><span>時間</span></div><div><b><i data-v="alt">--</i>°</b><span>太陽高度角</span></div><div><b><i data-v="az">--</i>°</b><span>方位角｜<i data-v="dir">--</i></span></div></div>
+      <div class="sunctl"><button type="button">❚❚</button><input type="range" aria-label="拖曳調整時間"></div>
+      <p class="sunday" data-v="day"></p>
+    </div>
+    <div id="seasonBody">${SEASON.summer.body}</div>
+    <p class="note">資料來源：Autodesk Forma 日照分析（2026-10-31）；三維陰影依太陽位置公式即時計算。</p>` },
+
+  { k: '微氣候', cam: [-10, 50, 240, 0, 2, 0], sets: [], mass: true, heat: true, pv: true, html: () => `
+    ${eb(4, '微氣候｜夏季熱壓力')}
+    <h2>夏天很熱，<br>退台座位做遮陽棚</h2>
+    <p class="lead">七月正午整片基地都在高溫區，有樹蔭和建築陰影的地方明顯比較涼。所以 3F、4F 退台的座位區上方做<em>光電遮陽棚</em>：下面坐人遮陰、上面發電；其他地方鋪草坪、佛甲草和灌木，降低屋頂溫度。</p>
+    <div class="rule"></div>
+    <div class="stats">${stat('21', '片', '光電遮陽棚（3F 12＋4F 9）')}${stat('9', '桌', '遮陽棚下座位（3F 5＋4F 4）')}</div>
+    <div class="figs" style="margin-top:18px">${fig('terrace-plan', 'G3 退台規劃｜3F 屋頂花園、4F 退台（光電遮陽棚、座位、綠化）')}${fig('micro-july-g3', 'Forma 微氣候｜七月正午的氣溫（G3）')}</div>
+    <p class="note">資料來源：Autodesk Forma 微氣候分析；G3 退台規劃（2026-12-04）、屋頂綠化與太陽能規劃 v4（2026-12-05）。</p>` },
+  { k: '太陽能', cam: [-30, 52, 160, 0, 10, 0], sets: ['pv'], mass: true, pv: true, html: () => `
+    ${eb(5, '能源｜屋頂光電潛力')}
+    ${SOLAR ? `<h2>${SOLAR.n} 片光電板，<br>一年約 ${fmt(SOLAR.kwh / 1e4, 1)} 萬度電</h2>
+    <p class="lead">依 Forma 日照分析（頂層屋頂每 m² 每年日照約 1,400 kWh），把 590 W 光電板以 5° 朝南排在頂層屋頂與 3F、4F 光電遮陽棚上，避開設備、天窗與 FRC 挑空。共 <em>${fmt(SOLAR.kwp, 1)} kWp</em>，每 kWp 每年約 ${fmt(SOLAR.kwhPerKwp)} 度。</p>
+    <div class="rule"></div>
+    <div class="stats">${stat(fmt(SOLAR.kwp, 1), 'kWp', '裝置容量')}${stat(fmt(SOLAR.kwh / 1e4, 1), '萬 kWh', '年發電量', true)}${stat(fmt(SOLAR.co2, 1), 't', '每年減碳')}</div>
+    <div class="stats">${stat(wan(SOLAR.cost), '萬', '建置費用')}${stat(fmt(SOLAR.income / 1e4, 1), '萬', '每年售電')}${stat(fmt(SOLAR.years, 0), '年', '回收（躉購 20 年）')}</div>
+    <p class="note">資料來源：Autodesk Forma 太陽能分析；經濟部能源署 115 年度屋頂型太陽光電躉購費率（50～100 瓩 ${SOLAR.fit} 元/度），115 年度躉購費率審定會屋頂型 50～100 瓩期初設置成本 ${fmt(SOLAR.costPerKwp)} 元/kWp、年售電量 ${fmt(SOLAR.kwhPerKwp)} 度/kWp；114 年度電力排碳係數 ${SOLAR.ef} kgCO₂e/度。</p>`
+    : `<h2>頂層屋頂<br>一年約 13 萬度電</h2>
+    <p class="lead">G3 頂層屋頂 1,275 m²，平均每 m² 每年日照 1,400 kWh；下方兩層屋頂做綠化平台。頂層 60% 面積（765 m²）放光電效率 15% 的太陽能板，其餘留給設備與維修，<em>每年約 130,000 kWh</em>。</p>
+    <div class="rule"></div>
+    <div class="stats">${stat('1,275', 'm²', '頂層屋頂')}${stat('60', '%', '光電覆蓋')}${stat('13.0', '萬 kWh', '年發電量', true)}</div>
+    <p class="note">資料來源：Autodesk Forma 太陽能分析。</p>`}
+    <div class="figs one wide" style="margin-top:14px">${fig('solar', 'Forma 太陽能分析（G3 頂層屋頂，0–10° 平面）')}</div>` },
+
+  { k: '風向', cam: [-35, 30, 240, 0, 4, 0], sets: ['nomass'], wind: true, bld: 0, html: () => `
+    ${eb(6, '風環境｜盛行風')}
+    <h2>東北風占 39%，<br>是最主要的風</h2>
+    <p class="lead">Forma 風環境分析顯示，基地全年以<em>東北風（NE 45°）</em>為主，常見風速約 4 m/s。設計時要讓建築擋住東北風，讓戶外空間在背風面。</p>
+    <div class="rule"></div>
+    <div class="figs one">${fig('wind', 'Forma 風環境｜流線（無量體）')}</div>
+    <p class="note">資料來源：Autodesk Forma 風環境分析。</p>` },
+
+  { k: '風舒適', cam: [212, 32, 190, 0, 6, 0], sets: ['green', 'flow'], mass: true, wind: true, flow: true, html: () => `
+    ${eb(7, '風環境｜Lawson 舒適度')}
+    <h2>L 形擋風，<br>退台綠化在背風面</h2>
+    <p class="lead">G3 把 FRC 機器人場地放在東北角、做成兩層高的 L 形，擋住北側與東側的風：周邊地面 92% 達<em>「靜坐／站立」</em>，西側 3F、4F 退台綠化也以靜坐／站立為主（圖中綠色），不用另外加擋風屏；風大的只有不開放的頂層屋頂（紅色）。</p>
+    <div class="rule"></div>
+    <div class="stats">${stat('92 / 8 / 0', '%', '地面風 Lawson：靜坐站立／漫步行走／不舒服')}${stat('0', '座', '需要的擋風屏', true)}</div>
+    <div class="figs one" style="margin-top:18px">${fig('wind-lawson-g3', 'Forma 風舒適度 Lawson（G3 屋面）：左側綠色為 3F、4F 退台，紅色為頂層屋頂')}</div>
+    <p class="note">資料來源：Autodesk Forma 風舒適度分析（Lawson 準則）。</p>` },
+
+  { k: '量體比選', cam: [0, 24, 470, -GAP * 1.1, 8, 0], sets: ['cmp'], mass: true, compare: true, html: () => `
+    ${eb(8, '三量體比選｜2026-11-09 比選時的數字')}
+    <h2>三個量體，<br>只有 G3 三項都過關</h2>
+    <p class="lead">把基地分析的結論變成三個條件：<em>省空間、省成本、能綠化</em>。三案外框一樣是 60 × 30 m，用同一套單價比較。</p>
+    <div class="rule"></div>
+    <table class="cmp"><thead><tr><th></th><th>第一量體</th><th>第二量體 A</th><th>G3</th></tr></thead><tbody>
+      <tr><td>總樓地板</td><td>7,200</td><td>6,300</td><td class="win">5,850</td></tr>
+      <tr><td>最高（m）</td><td>15.5</td><td>21.3</td><td class="win">17.6</td></tr>
+      <tr><td>綠化平台（m²）</td><td>0</td><td>600</td><td class="win">525</td></tr>
+      <tr><td>平台風環境</td><td>–</td><td>需擋風屏</td><td class="win">靜坐／站立</td></tr>
+      <tr><td>建材成本估算（萬）</td><td>${fmt(CMP_COST[0] / 1e4)}</td><td>${fmt(CMP_COST[1] / 1e4)}</td><td class="win">${fmt(CMP_COST[2] / 1e4)}</td></tr>
+    </tbody></table>
+    <p class="note">資料來源：2026-11-09 量體比選簡報；建材成本＝G3 模型每 m² 結構與主要建材成本約 ${fmt(COST_M2)} 元（10 章合計 ÷ 總樓地板 ${fmt(GFA_TOTAL)} m²）× 各案總樓地板。</p>` },
+
+  { k: '成本系統', cam: [30, 24, 192, 0, 9, 0], sets: [], explode: true, xray: true, html: () => `
+    ${eb(9, 'BIM 成本自動估算｜5D')}
+    <h2>設計告一段落，<br>成本馬上算好</h2>
+    <p class="lead">我們做了一個網站，把 Revit 明細表的體積乘上<em>政府公布的最新單價</em>，單價每月更新，成本自動重算。</p>
+    <div class="rule"></div>
+    <div class="figs one auto" style="margin:4px 0 18px">${fig('cost-dashboard', '成本網站儀表板｜選手大樓-新版（G3）：構件體積占比、階段成本')}</div>
+    <div class="flow">
+      <div class="st"><span class="d">1</span><div><b>Revit／Forma 匯出數量</b><p>柱、梁、樓板、RC 牆、磚牆明細表（類別、樓層、類型、數量、體積、面積）</p></div></div>
+      <div class="st"><span class="d">2</span><div><b>參數映射</b><p>自動辨認欄位與類型名稱，B1-450x750 → 45X75 對照鋼筋比</p></div></div>
+      <div class="st hl"><span class="d">3</span><div><b>抓政府開放資料</b><p>工程會混凝土、鋼筋價格 × 主計總處營造物價指數；建研所 LEBR 碳排係數</p></div></div>
+      <div class="st"><span class="d">4</span><div><b>GitHub Actions 自動計算</b><p>單價每月更新、物價指數自動抓取後重算；成本依施工階段（基礎→RF）分開列出</p></div></div>
+      <div class="st"><span class="d">5</span><div><b>網頁儀表板</b><p>成本、鋼筋、碳排、12 個月走勢、階段成本、樓層分區</p></div></div>
+    </div>
+    <p class="note">資料來源：G3 模型 ${SRC_QTY}（${PV ? PV.date : ''}）；成本網站原始碼公開於 GitHub。</p>` },
+
+  { k: '建材成本', cam: [50, 22, 168, 0, 8, 0], sets: [], explode: true, xray: true, html: () => `
+    ${eb(10, '建材成本｜' + COSTS.map(c => c[0]).join('・'))}
+    <h2>結構與主要建材成本<br>約 ${wan(costTotal)} 萬元</h2>
+    <p class="lead">${Object.entries(X.byCat).map(([k, v]) => `${k} ${fmt(v)}`).join('、')}，共 <em>${fmt(X.vol, 1)} m³</em> 混凝土 × 北區 ${PRICE_MONTH} 單價每 m³ ${fmt(PRICE280)} 元${SHOW_REBAR ? `；鋼筋依鋼筋比（加 10% 損耗）共 ${fmt(X.rebarT, 1)} 噸，SD420W 每噸 ${fmt(R.price)} 元` : ''}；模板依模型面積計算 ${fmt(X.fwM2)} m²${X.brM2 ? `；紅磚牆 ${fmt(X.brM2)} m²（連工帶料）` : ''}${X.grM2 ? `；退台與屋頂綠化 ${fmt(X.grM2)} m²（佛甲草、草坪、灌木、木平台、透水步道）` : ''}${SOLAR ? `；太陽能光電 ${fmt(SOLAR.kwp, 1)} kWp（${SOLAR.n} 片）` : ''}。</p>
+    <div class="rule"></div>
+    <div class="bars">
+      ${COSTS.map((c, i) => bar(c[0], c[1], Math.max(...COSTS.map(x => x[1])), wan(c[1]), i === 0)).join('')}
+    </div>
+    <div class="legend"><span>單位 萬元</span></div>
+    <div class="stats">${stat(wan(costTotal), '萬', '合計', true)}${stat(fmt(X.vol, 1), 'm³', '混凝土')}</div>
+    <p class="note">資料來源：行政院公共工程委員會「大宗資材之混凝土價格調查」、鋼筋價格、公共工程價格資料庫「普通模板」「砌紅磚」（pcic.pcc.gov.tw）；行政院主計總處營造工程物價指數（www.stat.gov.tw）；G3 模型 ${SRC_QTY}（${PV ? PV.date : ''}）${X.grM2 ? '；綠化單價：新北市政府環保局《參與式屋頂農場技術手冊》、PRO360 達人網報價彙整（www.pro360.com.tw）' : ''}${SOLAR ? '；太陽能期初設置成本：經濟部能源署 115 年度再生能源電能躉購費率審定會' : ''}。</p>` },
+
+  { k: '階段成本', cam: [15, 30, 176, 0, 8, 0], sets: [], explode: true, xray: true, html: () => {
+    const mx = Math.max(...STAGES.map(t => t.sum)), top = STAGES.reduce((x, y) => y.sum > x.sum ? y : x, STAGES[0] || {});
+    const hasR = STAGES.some(t => t.rebar), hasB = STAGES.some(t => t.br), hasG = STAGES.some(t => t.gr), hasP = STAGES.some(t => t.pv);
+    return `
+    ${eb(11, '階段成本｜依施工順序')}
+    <h2>從基礎到屋頂，<br>每一層花多少</h2>
+    <p class="lead">把 G3 的數量依樓層拆開（筏基含基礎版與地梁），照<em>施工順序</em>排列，就知道每個階段要準備多少經費${top.level ? `；最高的是${top.level}，約 ${wan(top.sum)} 萬元` : ''}。</p>
+    <div class="rule"></div>
+    <div class="bars">${STAGES.map(t => bar(t.level, t.sum, mx, wan(t.sum), t === top)).join('')}</div>
+    <div class="legend"><span>單位 萬元</span></div>
+    <table class="cmp"><thead><tr><th>階段</th><th>混凝土</th>${hasR ? '<th>鋼筋</th>' : ''}<th>模板</th>${hasB ? '<th>紅磚</th>' : ''}${hasG ? '<th>綠化</th>' : ''}${hasP ? '<th>太陽能</th>' : ''}<th>累計</th></tr></thead><tbody>
+      ${STAGES.map(t => `<tr><td>${t.level}</td><td>${wan(t.conc)}</td>${hasR ? `<td>${wan(t.rebar)}</td>` : ''}<td>${wan(t.fw)}</td>${hasB ? `<td>${wan(t.br)}</td>` : ''}${hasG ? `<td>${wan(t.gr)}</td>` : ''}${hasP ? `<td>${wan(t.pv)}</td>` : ''}<td class="win">${wan(t.acc)}</td></tr>`).join('')}
+    </tbody></table>
+    <p class="note">資料來源：G3 模型 ${SRC_QTY}（${PV ? PV.date : ''}），單價同 10 建材成本。</p>`; } },
+
+  { k: '單價走勢', cam: [-20, 24, 184, 0, 8, 0], rot: true, sets: [], xray: true, html: () => `
+    ${eb(12, '單價走勢｜混凝土・鋼筋・模板・紅磚')}
+    <h2>同一棟樓，<br>每個月價錢不一樣</h2>
+    <p class="lead">用目前模型的數量乘上過去 12 個月的單價，就能看出<em>何時發包比較划算</em>。${TREND ? `以 ${TREND.months[0]} 為 0%，到 ${TREND.months[TREND.months.length - 1]} ${TREND.all.filter(m => !m.dash).map(m => `${m.label}${m.last >= 0 ? '漲' : '跌'} ${Math.abs(m.last).toFixed(1)}%`).join('、')}，四項合計 ${wan(TREND.total[TREND.total.length - 1])} 萬元。` : ''}</p>
+    <div class="rule"></div>
+    ${sparkSVG()}
+    <p class="note">資料來源：行政院主計總處營造工程物價指數（www.stat.gov.tw），每月更新。</p>` },
+
+  { k: '碳排放', cam: [-60, 22, 176, 0, 8, 0], sets: ['green'], xray: true, html: () => `
+    ${eb(13, '6D 永續｜蘊含碳')}
+    <h2>蓋這些結構<br>排放約 ${fmt(totalCarbon)} 噸 CO₂e</h2>
+    <p class="lead">依內政部建築研究所<em>《低碳（低蘊含碳）建築評估手冊》（LEBR）</em>的算法：混凝土每 m³ 約 ${fmt(CF280)} kgCO₂e、${SHOW_REBAR ? `鋼筋每 kg 約 ${R.carbon ? R.carbon.factor : 0.834} kgCO₂e、` : ''}木模板每 m² ${RATES ? RATES.formwork.carbon.per_m2.toFixed(2) : '1.00'} kgCO₂e、紅磚每塊 ${RATES ? RATES.brick.carbon.per_piece : 0.45} kgCO₂e，乘上模型數量。</p>
+    <div class="rule"></div>
+    <div class="bars">
+      ${bar('混凝土', X.concC, totalCarbon, fmt(X.concC), true)}
+      ${SHOW_REBAR ? bar('鋼筋', X.rebarC, totalCarbon, fmt(X.rebarC)) : ''}
+      ${X.fwC ? bar('模板', X.fwC, totalCarbon, fmt(X.fwC, 1)) : ''}
+      ${X.brC ? bar('紅磚', X.brC, totalCarbon, fmt(X.brC, 1)) : ''}
+    </div>
+    <div class="legend"><span>單位 tCO₂e</span></div>
+    ${SOLAR ? `<p class="sub" style="margin-top:14px">屋頂太陽能每年發電約 ${fmt(SOLAR.kwh / 10000, 1)} 萬度，可<em>每年減碳 ${fmt(SOLAR.co2, 1)} t</em>（電力排碳係數 ${SOLAR.ef} kgCO₂e/度）。</p>` : ''}
+    <p class="note">資料來源：內政部建築研究所《低碳（低蘊含碳）建築評估手冊》（LEBR）建材碳排係數。</p>` },
+
+  ...(g3.M ? [{ k: '雨水回收', cam: [-35, 14, 125, 0, 2, 0], sets: ['rain'], xray: true, rain: true, html: () => `
+    ${eb(14, '雨水回收｜屋頂的水留下來用')}
+    <h2>雨水從屋頂，<br>流回綠化平台</h2>
+    <p class="lead">屋頂與退台的雨水沿<em>外落水管</em>流進地下集水管，經過濾井攔污、初期雨水棄流後，存進筏基格做成的 ${RAIN.tanks.length} 座雨水池；沉水泵再把水送上 4F 魚菜共生、退台與屋頂花園的滴灌。</p>
+    <div class="rule"></div>
+    <div class="flow">
+      <div class="st"><span class="d">1</span><div><b>收集</b><p>屋頂、3F／4F 退台 → ${RAIN.down} 支落水管與立管</p></div></div>
+      <div class="st"><span class="d">2</span><div><b>過濾</b><p>北側、西側過濾井：葉片攔污網＋初期雨水棄流</p></div></div>
+      <div class="st hl"><span class="d">3</span><div><b>儲存</b><p>${RAIN.tanks.map(t => `${t.name} ${t.v} m³`).join('、')}（利用筏基格，不另外佔空間）</p></div></div>
+      <div class="st"><span class="d">4</span><div><b>再利用</b><p>沉水泵 → 4F 魚菜共生補水、退台滴灌；屋頂澆灌控制器 → 花台、屋頂花園；池滿溢流到校區雨水溝</p></div></div>
+    </div>
+    <div class="stats">${stat(fmt(RAIN.vol), 'm³', '雨水池容量', true)}${stat(RAIN.tanks.length, '座', '雨水池')}</div>
+    <div class="legend"><span><i style="background:#2f7fc1"></i>雨水收集</span><span><i style="background:#1f9e89"></i>回收再利用</span></div>
+    <p class="note">資料來源：G3 機電模型（自動建模，雨水與雨水回收系統）。</p>` }] : []),
+
+  { k: '掃碼看成本', cam: [-20, 30, 140, 0, 6, 0], rot: true, cover: true, sets: [], dur: 20, html: () => `
+    ${eb(g3.M ? 15 : 14, '掃碼看成本')}
+    <h2>掃 QR code，<br>自己操作成本網站</h2>
+    <p class="lead">用自己的手機或平板掃 QR code，就能看 G3 的<em>即時成本</em>：混凝土、鋼筋、模板、磚、綠化、太陽能與碳排，可依樓層或構件分區、切換階段成本。</p>
+    <button class="btn" id="openDash">開啟成本儀表板 →</button>
+    <div class="qrs">
+      <div class="qr"><div id="qr1"></div>成本儀表板</div>
+      <div class="qr"><div id="qr2"></div>這個展示網頁</div>
+    </div>
+    <p class="note">參考資料：地圖 © OpenStreetMap 貢獻者（ODbL）；分析 Autodesk Forma；三維引擎 three.js（MIT 授權）；成本網站原始碼公開於 GitHub。</p>` },
+];
+
+/* ---------- 導覽 ---------- */
+const nav = document.getElementById('nav'), panel = document.getElementById('panel');
+CH.forEach((c, i) => {
+  const b = document.createElement('button');
+  b.innerHTML = `<span class="n">${String(i).padStart(2, '0')}</span><span class="t">${c.k}</span><span class="pg"></span>`;
+  b.onclick = () => { go(i); poke(); }; nav.appendChild(b);
+});
+document.getElementById('srcnote').textContent = `模型：${g3.S ? 'G3 Revit 模型（自動建模，建築＋結構）' : 'G3 量體（Dynamo 自動建模）'}｜地圖 © OpenStreetMap 貢獻者｜成本：G3 模型 ${SRC_QTY}，${PRICE_MONTH} 單價`;
+
+let seasonT = null;
+let cur = -1, bldAlpha = 1, bldTarget = 1, explodeT = 0, explodeTarget = 0, sunAnim = null, sunHour = 6;
+// 切換 transparent 時要重新編譯 shader（three.js 的 OPAQUE 會把 alpha 固定為 1），否則會半透明不寫深度而破圖
+function setTransp(m, t) { if (m.transparent !== t) { m.transparent = t; m.needsUpdate = true; } }
+function setOpacity(mats, o) { for (const m of mats) { setTransp(m, o < 1); m.opacity = o; m.depthWrite = o >= 1; } }
+function go(i) {
+  i = (i + CH.length) % CH.length; if (i === cur) return; cur = i;
+  const c = CH[i];
+  panel.innerHTML = `<div class="slide">${c.html()}</div>`; panel.scrollTop = 0;
+  [...nav.children].forEach((b, j) => b.classList.toggle('on', j === i));
+  nav.children[i].scrollIntoView({ block: 'nearest', inline: 'center', behavior: 'smooth' });
+  try { history.replaceState(null, '', '#' + i); } catch { }
+  // 場景狀態
+  forceNight = !!c.night; root.dataset.theme = forceNight ? 'dark' : theme; applyPalette();
+  bldTarget = c.bld ?? 1;
+  explodeTarget = c.explode ? 1 : 0;
+  cmp.visible = !!c.compare; ctx.visible = southF.visible = !c.compare && !c.xray; trees.visible = !c.compare && !c.rain; gardenGrp.visible = !!c.heat;
+  massGrp.visible = !!c.mass; applyCover(c);
+  wind.visible = !!c.wind; pvGrp.visible = !!c.pv; flowGrp.visible = !!c.flow; routeGrp.visible = !!c.routes; wind.material.opacity = c.flow ? 0.3 : 0.7;
+  outline.visible = !!c.dims || c.bld === 0; dimLines.visible = !!c.dims;
+  frcGrp.visible = false; rainGrp.visible = !!c.rain;
+  setTransp(M.ground, !!c.rain); M.ground.opacity = c.rain ? 0.35 : 1; M.ground.depthWrite = !c.rain;
+  setOpacity([M.ext, M.win], c.xray ? 0.16 : 1); setOpacity([M.int], c.xray ? 0.5 : 1);
+  M.slab.color.set(c.slabHL ? (theme === 'dark' ? 0x8a6a3a : 0xf0c88a) : PAL[(theme === 'dark' || forceNight) ? 'dark' : 'light'].slab);
+  M.garden.color.set(c.heat ? (theme === 'dark' ? 0x5a3a22 : 0xf1c79a) : PAL[(theme === 'dark' || forceNight) ? 'dark' : 'light'].garden);
+  for (const l of labels) l.o.visible = c.sets.some(s => l.sets.has(s)) && !(l.sets.has('nomass') && c.bld !== 0 && !l.sets.has('site'));
+  if (c.sunAnim !== undefined) { buildSunPath(c.sunAnim); sunAnim = c.sunAnim; sunHour = sunTimes(c.sunAnim).rise; sunPlay = true; bindSunbox(); }
+  else { showSunPath(false); sunAnim = null; setSun(DEFAULT_SUN); }
+  const [az, el, dist, tx, ty, tz] = c.cam; flyTo(camPose(az, el, dist, tx ?? 0, ty ?? 6, tz ?? 0));
+  rotating = !!c.rot;
+  // 互動元件
+  panel.querySelectorAll('figure').forEach(f => f.onclick = () => openLB(f.dataset.src, f.dataset.cap));
+  const od = panel.querySelector('#openDash'); if (od) od.onclick = openDash;
+  clearTimeout(seasonT);
+  if (c.season) { panel.querySelectorAll('[data-season]').forEach(b => b.onclick = () => { clearTimeout(seasonT); setSeason(b.dataset.season); }); clearTimeout(seasonT); if (auto) seasonT = setTimeout(() => setSeason('winter'), durOf(i) / 2); }
+  if (panel.querySelector('#qr1')) { drawQR('qr1', SITE_URL + '#project=' + G3_PROJECT_ID); drawQR('qr2', SHOW_URL); }
+  blip(); startTimer();
+}
+function setSun(v) { sun.position.copy(v).multiplyScalar(260); sun.target.position.set(0, 0, 0); }
+function drawQR(id, text) {
+  if (typeof qrcode !== 'function') return;
+  const q = qrcode(0, 'M'); q.addData(text); q.make();
+  document.getElementById(id).innerHTML = q.createSvgTag({ cellSize: 4, margin: 0, scalable: true });
+}
+
+/* lightbox / 儀表板 */
+const lb = document.getElementById('lightbox'), dash = document.getElementById('dash');
+function openLB(src, cap) { lb.querySelector('img').src = src; lb.querySelector('.cap').textContent = cap; lb.classList.add('on'); pauseAuto(); }
+function openDash() { const f = dash.querySelector('iframe'); if (!f.src) f.src = DASH_URL; dash.classList.add('on'); pauseAuto(); }
+for (const o of [lb, dash]) { o.querySelector('.x').onclick = () => o.classList.remove('on'); o.addEventListener('click', e => { if (e.target === o) o.classList.remove('on'); }); }
+
+/* ---------- 自動播放、閒置、音效 ---------- */
+const bAuto = document.getElementById('bAuto'), bSound = document.getElementById('bSound');
+let auto = false, timer = null, tStart = 0, idleT = null, soundOn = false, actx = null, rotating = false, held = false;
+const bHold = document.getElementById('bHold');
+const IDLE_MS = 60000;
+function durOf(i) { return (CH[i].dur || 12) * 1000; }
+function startTimer() { clearTimeout(timer); tStart = performance.now(); if (auto) timer = setTimeout(() => go(cur + 1), durOf(cur)); }
+function setAuto(on) { if (on && held) return; auto = on; bAuto.setAttribute('aria-pressed', on); bAuto.textContent = on ? '自動播放 中' : '自動播放'; startTimer(); }
+function pauseAuto() { if (auto) setAuto(false); }
+bAuto.onclick = () => { if (held) setHold(false); else setAuto(!auto); };
+// 講解用：暫停後不自動換章、不自動旋轉、閒置也不會重新開始播放；手動換章照常
+function setHold(on) {
+  held = on; bHold.setAttribute('aria-pressed', on); bHold.textContent = on ? '▶ 繼續' : '❚❚ 暫停';
+  if (on) { setAuto(false); clearTimeout(idleT); } else { rotating = !!(CH[cur] && CH[cur].rot); setAuto(true); poke(); }
+}
+bHold.onclick = () => setHold(!held);
+function poke() { clearTimeout(idleT); if (held) return; idleT = setTimeout(() => { if (!auto && !lb.classList.contains('on') && !dash.classList.contains('on')) { go(0); setAuto(true); } }, IDLE_MS); if (auto) startTimer(); }
+['pointerdown', 'keydown', 'wheel', 'touchstart'].forEach(e => addEventListener(e, poke, { passive: true }));
+bSound.onclick = () => { soundOn = !soundOn; bSound.setAttribute('aria-pressed', soundOn); bSound.textContent = soundOn ? '音效 開' : '音效 關'; if (soundOn) { actx = actx || new AudioContext(); blip(); } };
+function blip() {
+  if (!soundOn || !actx) return;
+  const o = actx.createOscillator(), g = actx.createGain(); o.type = 'sine'; o.frequency.value = 660;
+  o.frequency.exponentialRampToValueAtTime(990, actx.currentTime + 0.08);
+  g.gain.setValueAtTime(0.0001, actx.currentTime); g.gain.exponentialRampToValueAtTime(0.08, actx.currentTime + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, actx.currentTime + 0.25);
+  o.connect(g).connect(actx.destination); o.start(); o.stop(actx.currentTime + 0.3);
+}
+document.getElementById('bTheme').onclick = () => { setTheme(theme === 'dark' ? 'light' : 'dark'); const c = cur; cur = -1; go(c); };
+const bFull = document.getElementById('bFull');
+bFull.onclick = toggleFull;
+function toggleFull() { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen?.(); }
+document.getElementById('bPrev').onclick = () => go(cur - 1);
+document.getElementById('bNext').onclick = () => go(cur + 1);
+addEventListener('keydown', e => {
+  if (e.target.closest && e.target.closest('input,textarea')) return;
+  if (e.key === 'Escape') { lb.classList.remove('on'); dash.classList.remove('on'); return; }
+  if (dash.classList.contains('on')) return;
+  if (e.key === 'ArrowRight' || e.key === ' ' || e.key === 'PageDown') { e.preventDefault(); go(cur + 1); }
+  else if (e.key === 'ArrowLeft' || e.key === 'PageUp') { e.preventDefault(); go(cur - 1); }
+  else if (e.key === 'Home') go(0);
+  else if (e.key === 'f' || e.key === 'F') toggleFull();
+  else if (e.key === 'p' || e.key === 'P') setHold(!held);
+});
+// 在文字區左右滑動換章（觸控）
+let sx = null, sy = null;
+panel.addEventListener('touchstart', e => { sx = e.touches[0].clientX; sy = e.touches[0].clientY; }, { passive: true });
+panel.addEventListener('touchend', e => { if (sx === null) return; const dx = e.changedTouches[0].clientX - sx, dy = e.changedTouches[0].clientY - sy; if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.5) go(cur + (dx < 0 ? 1 : -1)); sx = null; }, { passive: true });
+controls.addEventListener('start', () => { rotating = false; camAnim = null; });
+
+/* ---------- 迴圈 ---------- */
+function resize() { const w = innerWidth, h = innerHeight; renderer.setSize(w, h); labelR.setSize(w, h); camera.aspect = w / h;
+  const narrow = w < 900 || h > w; // 桌機：畫面往右移讓出左邊文字區；直式：往上移讓出下方文字
+  camera.setViewOffset(w, h, narrow ? 0 : -w * 0.2, narrow ? h * 0.3 : 0, w, h); camera.updateProjectionMatrix(); }
+addEventListener('resize', () => { resize(); const c = CH[cur]; if (c) { const [az, el, dist, tx, ty, tz] = c.cam; flyTo(camPose(az, el, dist, tx ?? 0, ty ?? 6, tz ?? 0), 600); } });
+resize();
+const ease = t => t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+const compass = document.querySelector('#compass svg');
+let last = performance.now(), userT = 0, dragging = false;
+controls.addEventListener('start', () => { dragging = true; });
+controls.addEventListener('end', () => { dragging = false; userT = performance.now(); });
+addEventListener('wheel', () => { userT = performance.now(); }, { passive: true });
+function loop(now) {
+  requestAnimationFrame(loop);
+  // 只有慢速自轉時降到約 30 fps（看不出差別，CPU 減半）；轉場、拖曳、縮放時維持全速
+  const busy = camAnim || dragging || now - userT < 1500;
+  if (!busy && now - last < 30) return;
+  const dt = Math.min(0.1, (now - last) / 1000); last = now;
+  if (camAnim) {
+    const k = Math.min(1, (now - camAnim.s) / camAnim.dur), e = ease(k);
+    const { a, b, dAz } = camAnim; controls.target.lerpVectors(camAnim.t0, camAnim.t1, e);
+    const az = a.az + dAz * e, el = a.el + (b.el - a.el) * e, r = a.r * Math.pow(b.r / a.r, e);
+    camera.position.set(controls.target.x + r * Math.sin(az) * Math.cos(el), controls.target.y + r * Math.sin(el), controls.target.z + r * Math.cos(az) * Math.cos(el));
+    if (k >= 1) camAnim = null;
+  } else if (rotating && !held) {
+    const t = controls.target, off = camera.position.clone().sub(t); off.applyAxisAngle(new THREE.Vector3(0, 1, 0), dt * 0.05); camera.position.copy(t).add(off);
+  }
+  controls.update();
+  // 量體淡入淡出、樓層拆開
+  bldAlpha += (bldTarget - bldAlpha) * Math.min(1, dt * 4);
+  bld.visible = bldAlpha > 0.02;
+  const solid = bldAlpha > 0.97;
+  for (const m of [M.slab, M.green, M.leaf, M.massG3]) { setTransp(m, !solid); m.opacity = bldAlpha; }
+  // 雨水回收章：建築全部淡掉，看得到地下的雨水池與管線
+  if (CH[cur]?.rain) {
+    for (const [m, o] of [[M.slab, 0.25], [M.green, 0.3], [M.struct, 0.18], [M.int, 0.12], [M.ext, 0.1], [M.win, 0.1]]) { setTransp(m, true); m.opacity = o; m.depthWrite = false; }
+  } else { M.slab.depthWrite = M.green.depthWrite = true; setTransp(M.struct, false); M.struct.opacity = 1; M.struct.depthWrite = true; }
+  if (!CH[cur]?.xray) { for (const m of [M.ext, M.win, M.int]) setTransp(m, !solid); M.ext.opacity = M.win.opacity = M.int.opacity = bldAlpha; M.ext.depthWrite = solid; }
+  M.edge.opacity = (CH[cur]?.rain ? 0.18 : 0.55) * bldAlpha;
+  explodeT += (explodeTarget - explodeT) * Math.min(1, dt * 3);
+  storeys.forEach((g, i) => g.position.y = explodeT * i * 5);
+  pvGrp.position.y = explodeT * 4 * 5;
+  // 太陽
+  if (sunAnim !== null) {
+    const st = sunTimes(sunAnim);
+    if (sunPlay) { sunHour += dt * 1.1; if (sunHour > st.set) sunHour = st.rise; }
+    const s = sunDir(sunAnim, sunHour);
+    if (s.alt > 0.02) { setSun(s.v); sunBall.position.copy(s.v).multiplyScalar(SUN_R); sunBall.visible = true; sun.intensity = PAL[theme === 'dark' ? 'dark' : 'light'].sun * Math.min(1, s.alt * 4) + 0.1; }
+    else sunBall.visible = false;
+    const ck = document.getElementById('clock'); if (ck) { const h = Math.floor(sunHour), m = Math.floor((sunHour - h) * 60); ck.textContent = `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`; }
+    const sb = document.getElementById('sunbox');
+    if (sb) {
+      const az = (s.az + 360) % 360;
+      sb.querySelector('[data-v=t]').textContent = hm(sunHour);
+      sb.querySelector('[data-v=alt]').textContent = Math.max(0, s.alt * 180 / Math.PI).toFixed(1);
+      sb.querySelector('[data-v=az]').textContent = Math.round(az);
+      sb.querySelector('[data-v=dir]').textContent = DIRS[Math.round(az / 22.5) % 16];
+      const r = sb.querySelector('input'); if (document.activeElement !== r) r.value = sunHour;
+    }
+  }
+  if (wind.visible) stepWind(dt);
+  if (routeGrp.visible) stepWalkers(dt);
+  if (rainGrp.visible) stepRain(dt);
+  // 指北針
+  const az = Math.atan2(camera.position.x - controls.target.x, camera.position.z - controls.target.z);
+  compass.style.transform = `rotate(${(az + SITE.rot) * 180 / Math.PI}deg)`;
+  // 自動播放進度
+  if (auto && nav.children[cur]) nav.children[cur].querySelector('.pg').style.width = Math.min(100, (now - tStart) / durOf(cur) * 100) + '%';
+  [...nav.children].forEach((b, j) => { if (j !== cur || !auto) b.querySelector('.pg').style.width = '0'; });
+  const sp = sun.position, sig = `${sp.x.toFixed(2)},${sp.y.toFixed(2)},${sp.z.toFixed(2)}|${explodeT.toFixed(4)}|${bldAlpha.toFixed(3)}|${cur}|${bld.visible}`;
+  if (sig !== shadowSig) { shadowSig = sig; shadowDirty = true; }
+  if (shadowDirty || now - shadowAt > 2000) { renderer.shadowMap.needsUpdate = true; shadowDirty = false; shadowAt = now; }
+  renderer.render(scene, camera); labelR.render(scene, camera);
+  // 手機：文字區在下方，跑到文字區後面的 3D 標籤先藏起來，避免疊字
+  if (innerWidth < 900 || innerHeight > innerWidth) {
+    const top = panel.getBoundingClientRect().top - 8;
+    for (const el of document.querySelectorAll('#labels .lbl')) el.style.visibility = el.getBoundingClientRect().bottom > top ? 'hidden' : '';
+  }
+}
+const start = parseInt(location.hash.slice(1));
+const p0 = camPose(-60, 55, 900, 0, 0, 0); camera.position.copy(p0.pos); controls.target.copy(p0.tgt);
+go(Number.isFinite(start) ? start : 0);
+document.getElementById('loading').remove();
+poke();
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>

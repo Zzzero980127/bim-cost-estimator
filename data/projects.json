@@ -1,0 +1,1717 @@
+{
+ "format": "bim-concrete-cost-projects",
+ "settings": {
+  "builtin_visibility": "private"
+ },
+ "projects": [
+  {
+   "id": "pmwyoqd8nagpf",
+   "name": "選手大樓-新版",
+   "created_at": "2026-11-27",
+   "updated_at": "2026-12-05",
+   "versions": [
+    {
+     "file": "G3_RC牆明細表.csv＋G3_結構柱明細表.csv＋G3_結構梁明細表.csv＋G3_樓板明細表.csv＋G3_磚牆明細表.csv",
+     "date": "2026-12-05",
+     "total_volume": 4396.17,
+     "lines": [
+      {
+       "category": "牆",
+       "level": "1F",
+       "type": "20cm",
+       "spec": "",
+       "count": 75,
+       "volume": 260.3,
+       "area": 0,
+       "length": 0
+      },
+      {
+       "category": "牆",
+       "level": "2F",
+       "type": "20cm",
+       "spec": "",
+       "count": 89,
+       "volume": 228.52,
+       "area": 0,
+       "length": 0
+      },
+      {
+       "category": "牆",
+       "level": "3F",
+       "type": "20cm",
+       "spec": "",
+       "count": 75,
+       "volume": 155.51,
+       "area": 0,
+       "length": 0
+      },
+      {
+       "category": "牆",
+       "level": "4F",
+       "type": "20cm",
+       "spec": "",
+       "count": 71,
+       "volume": 135.78,
+       "area": 0,
+       "length": 0
+      },
+      {
+       "category": "牆",
+       "level": "3F",
+       "type": "15cm",
+       "spec": "",
+       "count": 3,
+       "volume": 9.76,
+       "area": 0,
+       "length": 0
+      },
+      {
+       "category": "牆",
+       "level": "4F",
+       "type": "15cm",
+       "spec": "",
+       "count": 3,
+       "volume": 5.04,
+       "area": 0,
+       "length": 0
+      },
+      {
+       "category": "牆",
+       "level": "RF",
+       "type": "15cm",
+       "spec": "",
+       "count": 6,
+       "volume": 25.69,
+       "area": 0,
+       "length": 0
+      },
+      {
+       "category": "牆",
+       "level": "RF",
+       "type": "20cm",
+       "spec": "",
+       "count": 5,
+       "volume": 20.76,
+       "area": 0,
+       "length": 0
+      },
+      {
+       "category": "結構柱",
+       "level": "1F",
+       "type": "70X70",
+       "spec": "",
+       "count": 42,
+       "volume": 119.36,
+       "area": 0,
+       "length": 0
+      },
+      {
+       "category": "結構柱",
+       "level": "2F",
+       "type": "70X70",
+       "spec": "",
+       "count": 42,
+       "volume": 98.78,
+       "area": 0,
+       "length": 0
+      },
+      {
+       "category": "結構柱",
+       "level": "3F",
+       "type": "60X60",
+       "spec": "",
+       "count": 27,
+       "volume": 36.94,
+       "area": 0,
+       "length": 0
+      },
+      {
+       "category": "結構柱",
+       "level": "3F",
+       "type": "70X70",
+       "spec": "",
+       "count": 9,
+       "volume": 16.76,
+       "area": 0,
+       "length": 0
+      },
+      {
+       "category": "結構柱",
+       "level": "4F",
+       "type": "60X60",
+       "spec": "",
+       "count": 24,
+       "volume": 32.83,
+       "area": 0,
+       "length": 0
+      },
+      {
+       "category": "結構柱",
+       "level": "4F",
+       "type": "70X70",
+       "spec": "",
+       "count": 9,
+       "volume": 16.76,
+       "area": 0,
+       "length": 0
+      },
+      {
+       "category": "結構樑",
+       "level": "1F",
+       "type": "60X200",
+       "spec": "",
+       "count": 98,
+       "volume": 704.76,
+       "area": 0,
+       "length": 0
+      },
+      {
+       "category": "結構樑",
+       "level": "2F",
+       "type": "30X60",
+       "spec": "",
+       "count": 32,
+       "volume": 34.75,
+       "area": 0,
+       "length": 0
+      },
+      {
+       "category": "結構樑",
+       "level": "2F",
+       "type": "40X60",
+       "spec": "",
+       "count": 1,
+       "volume": 1.13,
+       "area": 0,
+       "length": 0
+      },
+      {
+       "category": "結構樑",
+       "level": "2F",
+       "type": "40X75",
+       "spec": "",
+       "count": 1,
+       "volume": 3.39,
+       "area": 0,
+       "length": 0
+      },
+      {
+       "category": "結構樑",
+       "level": "2F",
+       "type": "50X70",
+       "spec": "",
+       "count": 48,
+       "volume": 90.86,
+       "area": 0,
+       "length": 0
+      },
+      {
+       "category": "結構樑",
+       "level": "2F",
+       "type": "50X80",
+       "spec": "",
+       "count": 4,
+       "volume": 13.38,
+       "area": 0,
+       "length": 0
+      },
+      {
+       "category": "結構樑",
+       "level": "2F",
+       "type": "60X90",
+       "spec": "",
+       "count": 8,
+       "volume": 48.87,
+       "area": 0,
+       "length": 0
+      },
+      {
+       "category": "結構樑",
+       "level": "2F",
+       "type": "60X140",
+       "spec": "",
+       "count": 2,
+       "volume": 29.4,
+       "area": 0,
+       "length": 0
+      },
+      {
+       "category": "結構樑",
+       "level": "2F",
+       "type": "70X70",
+       "spec": "",
+       "count": 3,
+       "volume": 7.91,
+       "area": 0,
+       "length": 0
+      },
+      {
+       "category": "結構樑",
+       "level": "2F",
+       "type": "70X90",
+       "spec": "",
+       "count": 1,
+       "volume": 6.99,
+       "area": 0,
+       "length": 0
+      },
+      {
+       "category": "結構樑",
+       "level": "3F",
+       "type": "30X60",
+       "spec": "",
+       "count": 27,
+       "volume": 29.48,
+       "area": 0,
+       "length": 0
+      },
+      {
+       "category": "結構樑",
+       "level": "3F",
+       "type": "40X60",
+       "spec": "",
+       "count": 1,
+       "volume": 2.59,
+       "area": 0,
+       "length": 0
+      },
+      {
+       "category": "結構樑",
+       "level": "3F",
+       "type": "40X75",
+       "spec": "",
+       "count": 1,
+       "volume": 3.29,
+       "area": 0,
+       "length": 0
+      },
+      {
+       "category": "結構樑",
+       "level": "3F",
+       "type": "50X70",
+       "spec": "",
+       "count": 51,
+       "volume": 97.65,
+       "area": 0,
+       "length": 0
+      },
+      {
+       "category": "結構樑",
+       "level": "3F",
+       "type": "50X80",
+       "spec": "",
+       "count": 4,
+       "volume": 13.38,
+       "area": 0,
+       "length": 0
+      },
+      {
+       "category": "結構樑",
+       "level": "3F",
+       "type": "60X90",
+       "spec": "",
+       "count": 8,
+       "volume": 48.87,
+       "area": 0,
+       "length": 0
+      },
+      {
+       "category": "結構樑",
+       "level": "3F",
+       "type": "70X70",
+       "spec": "",
+       "count": 3,
+       "volume": 7.91,
+       "area": 0,
+       "length": 0
+      },
+      {
+       "category": "結構樑",
+       "level": "3F",
+       "type": "70X90",
+       "spec": "",
+       "count": 1,
+       "volume": 6.99,
+       "area": 0,
+       "length": 0
+      },
+      {
+       "category": "結構樑",
+       "level": "3F",
+       "type": "70X150",
+       "spec": "",
+       "count": 4,
+       "volume": 36.75,
+       "area": 0,
+       "length": 0
+      },
+      {
+       "category": "結構樑",
+       "level": "4F",
+       "type": "30X60",
+       "spec": "",
+       "count": 8,
+       "volume": 8.87,
+       "area": 0,
+       "length": 0
+      },
+      {
+       "category": "結構樑",
+       "level": "4F",
+       "type": "40X60",
+       "spec": "",
+       "count": 1,
+       "volume": 2.59,
+       "area": 0,
+       "length": 0
+      },
+      {
+       "category": "結構樑",
+       "level": "4F",
+       "type": "40X70",
+       "spec": "",
+       "count": 6,
+       "volume": 10.22,
+       "area": 0,
+       "length": 0
+      },
+      {
+       "category": "結構樑",
+       "level": "4F",
+       "type": "40X75",
+       "spec": "",
+       "count": 1,
+       "volume": 3.29,
+       "area": 0,
+       "length": 0
+      },
+      {
+       "category": "結構樑",
+       "level": "4F",
+       "type": "50X70",
+       "spec": "",
+       "count": 32,
+       "volume": 55.98,
+       "area": 0,
+       "length": 0
+      },
+      {
+       "category": "結構樑",
+       "level": "4F",
+       "type": "50X80",
+       "spec": "",
+       "count": 3,
+       "volume": 9.36,
+       "area": 0,
+       "length": 0
+      },
+      {
+       "category": "結構樑",
+       "level": "4F",
+       "type": "60X90",
+       "spec": "",
+       "count": 7,
+       "volume": 41.85,
+       "area": 0,
+       "length": 0
+      },
+      {
+       "category": "結構樑",
+       "level": "4F",
+       "type": "70X70",
+       "spec": "",
+       "count": 3,
+       "volume": 7.91,
+       "area": 0,
+       "length": 0
+      },
+      {
+       "category": "結構樑",
+       "level": "4F",
+       "type": "70X90",
+       "spec": "",
+       "count": 1,
+       "volume": 6.99,
+       "area": 0,
+       "length": 0
+      },
+      {
+       "category": "結構樑",
+       "level": "RF",
+       "type": "30X60",
+       "spec": "",
+       "count": 19,
+       "volume": 20.11,
+       "area": 0,
+       "length": 0
+      },
+      {
+       "category": "結構樑",
+       "level": "RF",
+       "type": "40X60",
+       "spec": "",
+       "count": 1,
+       "volume": 2.59,
+       "area": 0,
+       "length": 0
+      },
+      {
+       "category": "結構樑",
+       "level": "RF",
+       "type": "40X75",
+       "spec": "",
+       "count": 1,
+       "volume": 3.29,
+       "area": 0,
+       "length": 0
+      },
+      {
+       "category": "結構樑",
+       "level": "RF",
+       "type": "50X70",
+       "spec": "",
+       "count": 35,
+       "volume": 62.6,
+       "area": 0,
+       "length": 0
+      },
+      {
+       "category": "結構樑",
+       "level": "RF",
+       "type": "50X80",
+       "spec": "",
+       "count": 1,
+       "volume": 3.08,
+       "area": 0,
+       "length": 0
+      },
+      {
+       "category": "結構樑",
+       "level": "RF",
+       "type": "60X90",
+       "spec": "",
+       "count": 7,
+       "volume": 41.85,
+       "area": 0,
+       "length": 0
+      },
+      {
+       "category": "結構樑",
+       "level": "RF",
+       "type": "60X120",
+       "spec": "",
+       "count": 3,
+       "volume": 30.24,
+       "area": 0,
+       "length": 0
+      },
+      {
+       "category": "結構樑",
+       "level": "RF",
+       "type": "70X70",
+       "spec": "",
+       "count": 3,
+       "volume": 7.91,
+       "area": 0,
+       "length": 0
+      },
+      {
+       "category": "結構樑",
+       "level": "RF",
+       "type": "70X90",
+       "spec": "",
+       "count": 1,
+       "volume": 6.99,
+       "area": 0,
+       "length": 0
+      },
+      {
+       "category": "樓板",
+       "level": "1F",
+       "type": "20cm",
+       "spec": "",
+       "count": 42,
+       "volume": 263.17,
+       "area": 0,
+       "length": 0
+      },
+      {
+       "category": "樓板",
+       "level": "2F",
+       "type": "15cm",
+       "spec": "",
+       "count": 57,
+       "volume": 193.63,
+       "area": 0,
+       "length": 0
+      },
+      {
+       "category": "樓板",
+       "level": "2F",
+       "type": "20cm",
+       "spec": "",
+       "count": 1,
+       "volume": 1.26,
+       "area": 0,
+       "length": 0
+      },
+      {
+       "category": "樓板",
+       "level": "3F",
+       "type": "15cm",
+       "spec": "",
+       "count": 43,
+       "volume": 148.5,
+       "area": 0,
+       "length": 0
+      },
+      {
+       "category": "樓板",
+       "level": "3F",
+       "type": "20cm",
+       "spec": "",
+       "count": 14,
+       "volume": 59.74,
+       "area": 0,
+       "length": 0
+      },
+      {
+       "category": "樓板",
+       "level": "4F",
+       "type": "15cm",
+       "spec": "",
+       "count": 23,
+       "volume": 87.06,
+       "area": 0,
+       "length": 0
+      },
+      {
+       "category": "樓板",
+       "level": "4F",
+       "type": "20cm",
+       "spec": "",
+       "count": 4,
+       "volume": 21.21,
+       "area": 0,
+       "length": 0
+      },
+      {
+       "category": "樓板",
+       "level": "RF",
+       "type": "15cm",
+       "spec": "",
+       "count": 41,
+       "volume": 137.82,
+       "area": 0,
+       "length": 0
+      },
+      {
+       "category": "樓板",
+       "level": "基礎",
+       "type": "60cm",
+       "spec": "",
+       "count": 44,
+       "volume": 806.92,
+       "area": 0,
+       "length": 0
+      },
+      {
+       "category": "磚牆",
+       "level": "1F",
+       "type": "隔間_12cm",
+       "spec": "",
+       "count": 30,
+       "volume": 52.11,
+       "area": 0,
+       "length": 0
+      },
+      {
+       "category": "磚牆",
+       "level": "2F",
+       "type": "隔間_12cm",
+       "spec": "",
+       "count": 30,
+       "volume": 38.75,
+       "area": 0,
+       "length": 0
+      },
+      {
+       "category": "磚牆",
+       "level": "3F",
+       "type": "隔間_12cm",
+       "spec": "",
+       "count": 14,
+       "volume": 14.54,
+       "area": 0,
+       "length": 0
+      },
+      {
+       "category": "磚牆",
+       "level": "4F",
+       "type": "隔間_12cm",
+       "spec": "",
+       "count": 13,
+       "volume": 11.23,
+       "area": 0,
+       "length": 0
+      },
+      {
+       "category": "綠化",
+       "level": "3F",
+       "type": "透水步道",
+       "spec": "",
+       "count": 8,
+       "volume": 0,
+       "area": 31.63,
+       "length": 0
+      },
+      {
+       "category": "綠化",
+       "level": "3F",
+       "type": "灌木花台",
+       "spec": "",
+       "count": 25,
+       "volume": 0,
+       "area": 63.01,
+       "length": 0
+      },
+      {
+       "category": "綠化",
+       "level": "3F",
+       "type": "佛甲草薄層",
+       "spec": "",
+       "count": 3,
+       "volume": 0,
+       "area": 108.74,
+       "length": 0
+      },
+      {
+       "category": "綠化",
+       "level": "3F",
+       "type": "草坪",
+       "spec": "",
+       "count": 5,
+       "volume": 0,
+       "area": 97.99,
+       "length": 0
+      },
+      {
+       "category": "綠化",
+       "level": "3F",
+       "type": "木平台",
+       "spec": "",
+       "count": 16,
+       "volume": 0,
+       "area": 37.41,
+       "length": 0
+      },
+      {
+       "category": "綠化",
+       "level": "4F",
+       "type": "灌木花台",
+       "spec": "",
+       "count": 9,
+       "volume": 0,
+       "area": 16.67,
+       "length": 0
+      },
+      {
+       "category": "綠化",
+       "level": "4F",
+       "type": "佛甲草薄層",
+       "spec": "",
+       "count": 1,
+       "volume": 0,
+       "area": 47.52,
+       "length": 0
+      },
+      {
+       "category": "綠化",
+       "level": "4F",
+       "type": "透水步道",
+       "spec": "",
+       "count": 5,
+       "volume": 0,
+       "area": 26.22,
+       "length": 0
+      },
+      {
+       "category": "綠化",
+       "level": "4F",
+       "type": "木平台",
+       "spec": "",
+       "count": 13,
+       "volume": 0,
+       "area": 22.58,
+       "length": 0
+      },
+      {
+       "category": "綠化",
+       "level": "RF",
+       "type": "佛甲草薄層",
+       "spec": "",
+       "count": 49,
+       "volume": 0,
+       "area": 161.48,
+       "length": 0
+      },
+      {
+       "category": "太陽能",
+       "level": "3F",
+       "type": "單晶矽光電板 590W",
+       "spec": "",
+       "count": 12,
+       "volume": 0,
+       "area": 31.0,
+       "length": 0
+      },
+      {
+       "category": "太陽能",
+       "level": "4F",
+       "type": "單晶矽光電板 590W",
+       "spec": "",
+       "count": 9,
+       "volume": 0,
+       "area": 23.25,
+       "length": 0
+      },
+      {
+       "category": "太陽能",
+       "level": "RF",
+       "type": "單晶矽光電板 590W",
+       "spec": "",
+       "count": 137,
+       "volume": 0,
+       "area": 353.91,
+       "length": 0
+      }
+     ],
+     "name": "G3量體設計"
+    }
+   ],
+   "mapping": {
+    "sheet": 0,
+    "header": 1,
+    "columns": {
+     "category": "",
+     "volume": "體積",
+     "type": "類型",
+     "count": "",
+     "level": "基準樓層",
+     "spec": "",
+     "item": "",
+     "area": "",
+     "length": ""
+    },
+    "fixed": "bricks",
+    "categories": {},
+    "types": {},
+    "ratios": {}
+   },
+   "visibility": "public"
+  },
+  {
+   "id": "pmwxf6ex4sla7",
+   "name": "盛均",
+   "created_at": "2026-11-26",
+   "updated_at": "2026-11-26",
+   "versions": [
+    {
+     "file": "盛均 Takeoff Inventory - 2026-11-26-202611261035.xlsx",
+     "date": "2026-11-26",
+     "total_volume": 621.25,
+     "lines": [
+      {
+       "category": "牆",
+       "level": "",
+       "type": "",
+       "spec": "",
+       "count": 309,
+       "volume": 223.81
+      },
+      {
+       "category": "結構構架",
+       "level": "",
+       "type": "",
+       "spec": "",
+       "count": 149,
+       "volume": 184.85
+      },
+      {
+       "category": "結構柱",
+       "level": "",
+       "type": "",
+       "spec": "",
+       "count": 50,
+       "volume": 65.23
+      },
+      {
+       "category": "樓板",
+       "level": "",
+       "type": "",
+       "spec": "",
+       "count": 109,
+       "volume": 147.36
+      }
+     ]
+    },
+    {
+     "file": "盛均 Takeoff Inventory - 2026-11-26-202611261114.xlsx",
+     "date": "2026-11-26",
+     "total_volume": 621.25,
+     "lines": [
+      {
+       "category": "樓板",
+       "level": "PR",
+       "type": "",
+       "spec": "",
+       "count": 5,
+       "volume": 3.53
+      },
+      {
+       "category": "樓板",
+       "level": "4FL",
+       "type": "",
+       "spec": "",
+       "count": 17,
+       "volume": 14.67
+      },
+      {
+       "category": "樓板",
+       "level": "5FL",
+       "type": "",
+       "spec": "",
+       "count": 34,
+       "volume": 29.37
+      },
+      {
+       "category": "樓板",
+       "level": "RFL",
+       "type": "",
+       "spec": "",
+       "count": 8,
+       "volume": 10.51
+      },
+      {
+       "category": "樓板",
+       "level": "夾層",
+       "type": "",
+       "spec": "",
+       "count": 16,
+       "volume": 14.27
+      },
+      {
+       "category": "樓板",
+       "level": "1FL",
+       "type": "",
+       "spec": "",
+       "count": 18,
+       "volume": 14.42
+      },
+      {
+       "category": "樓板",
+       "level": "筏基",
+       "type": "",
+       "spec": "",
+       "count": 11,
+       "volume": 60.59
+      },
+      {
+       "category": "牆",
+       "level": "4FL",
+       "type": "",
+       "spec": "",
+       "count": 55,
+       "volume": 39.01
+      },
+      {
+       "category": "牆",
+       "level": "5FL",
+       "type": "",
+       "spec": "",
+       "count": 109,
+       "volume": 75.58
+      },
+      {
+       "category": "牆",
+       "level": "RFL",
+       "type": "",
+       "spec": "",
+       "count": 22,
+       "volume": 12.36
+      },
+      {
+       "category": "牆",
+       "level": "夾層",
+       "type": "",
+       "spec": "",
+       "count": 49,
+       "volume": 29.43
+      },
+      {
+       "category": "牆",
+       "level": "2FL",
+       "type": "",
+       "spec": "",
+       "count": 37,
+       "volume": 21.95
+      },
+      {
+       "category": "牆",
+       "level": "1FL",
+       "type": "",
+       "spec": "",
+       "count": 37,
+       "volume": 45.48
+      },
+      {
+       "category": "結構柱",
+       "level": "4FL",
+       "type": "",
+       "spec": "",
+       "count": 6,
+       "volume": 8.57
+      },
+      {
+       "category": "結構柱",
+       "level": "5FL",
+       "type": "",
+       "spec": "",
+       "count": 12,
+       "volume": 16.6
+      },
+      {
+       "category": "結構柱",
+       "level": "RFL",
+       "type": "",
+       "spec": "",
+       "count": 4,
+       "volume": 3.29
+      },
+      {
+       "category": "結構柱",
+       "level": "夾層",
+       "type": "",
+       "spec": "",
+       "count": 10,
+       "volume": 8.47
+      },
+      {
+       "category": "結構柱",
+       "level": "2FL",
+       "type": "",
+       "spec": "",
+       "count": 6,
+       "volume": 8.57
+      },
+      {
+       "category": "結構柱",
+       "level": "1FL",
+       "type": "",
+       "spec": "",
+       "count": 6,
+       "volume": 12.72
+      },
+      {
+       "category": "結構柱",
+       "level": "筏基",
+       "type": "",
+       "spec": "",
+       "count": 6,
+       "volume": 7.02
+      },
+      {
+       "category": "結構樑",
+       "level": "4FL",
+       "type": "",
+       "spec": "",
+       "count": 23,
+       "volume": 21.46
+      },
+      {
+       "category": "結構樑",
+       "level": "5FL",
+       "type": "",
+       "spec": "",
+       "count": 23,
+       "volume": 20.28
+      },
+      {
+       "category": "結構樑",
+       "level": "RFL",
+       "type": "",
+       "spec": "",
+       "count": 9,
+       "volume": 6.41
+      },
+      {
+       "category": "結構樑",
+       "level": "夾層",
+       "type": "",
+       "spec": "",
+       "count": 36,
+       "volume": 36.15
+      },
+      {
+       "category": "結構樑",
+       "level": "2FL",
+       "type": "",
+       "spec": "",
+       "count": 23,
+       "volume": 21.35
+      },
+      {
+       "category": "結構樑",
+       "level": "1FL",
+       "type": "",
+       "spec": "",
+       "count": 23,
+       "volume": 21.14
+      },
+      {
+       "category": "結構樑",
+       "level": "筏基",
+       "type": "",
+       "spec": "",
+       "count": 12,
+       "volume": 58.05
+      }
+     ]
+    },
+    {
+     "file": "盛均 Takeoff Inventory - 2026-11-26-202611261114.xlsx",
+     "date": "2026-11-26",
+     "total_volume": 621.25,
+     "lines": [
+      {
+       "category": "樓板",
+       "level": "PR",
+       "type": "",
+       "spec": "",
+       "count": 5,
+       "volume": 3.53,
+       "area": 23.55607750000003,
+       "length": 0
+      },
+      {
+       "category": "樓板",
+       "level": "4FL",
+       "type": "",
+       "spec": "",
+       "count": 17,
+       "volume": 14.67,
+       "area": 97.7878999999998,
+       "length": 0
+      },
+      {
+       "category": "樓板",
+       "level": "5FL",
+       "type": "",
+       "spec": "",
+       "count": 34,
+       "volume": 29.37,
+       "area": 195.7911561704798,
+       "length": 0
+      },
+      {
+       "category": "樓板",
+       "level": "RFL",
+       "type": "",
+       "spec": "",
+       "count": 8,
+       "volume": 10.51,
+       "area": 70.04080000000086,
+       "length": 0
+      },
+      {
+       "category": "樓板",
+       "level": "夾層",
+       "type": "",
+       "spec": "",
+       "count": 16,
+       "volume": 14.27,
+       "area": 95.16402808523979,
+       "length": 0
+      },
+      {
+       "category": "樓板",
+       "level": "1FL",
+       "type": "",
+       "spec": "",
+       "count": 18,
+       "volume": 14.42,
+       "area": 96.1153999999998,
+       "length": 0
+      },
+      {
+       "category": "樓板",
+       "level": "筏基",
+       "type": "",
+       "spec": "",
+       "count": 11,
+       "volume": 60.59,
+       "area": 203.73792779210132,
+       "length": 0
+      },
+      {
+       "category": "牆",
+       "level": "4FL",
+       "type": "",
+       "spec": "",
+       "count": 55,
+       "volume": 39.01,
+       "area": 281.2688861261611,
+       "length": 0
+      },
+      {
+       "category": "牆",
+       "level": "5FL",
+       "type": "",
+       "spec": "",
+       "count": 109,
+       "volume": 75.58,
+       "area": 544.736858023231,
+       "length": 0
+      },
+      {
+       "category": "牆",
+       "level": "RFL",
+       "type": "",
+       "spec": "",
+       "count": 22,
+       "volume": 12.36,
+       "area": 86.12647000000018,
+       "length": 0
+      },
+      {
+       "category": "牆",
+       "level": "夾層",
+       "type": "",
+       "spec": "",
+       "count": 49,
+       "volume": 29.43,
+       "area": 201.1330851281345,
+       "length": 0
+      },
+      {
+       "category": "牆",
+       "level": "2FL",
+       "type": "",
+       "spec": "",
+       "count": 37,
+       "volume": 21.95,
+       "area": 161.5783252768925,
+       "length": 0
+      },
+      {
+       "category": "牆",
+       "level": "1FL",
+       "type": "",
+       "spec": "",
+       "count": 37,
+       "volume": 45.48,
+       "area": 304.5938140545835,
+       "length": 0
+      },
+      {
+       "category": "磚牆",
+       "level": "2FL",
+       "type": "",
+       "spec": "",
+       "count": 5,
+       "volume": 0,
+       "area": 7.3460000000000125,
+       "length": 0
+      },
+      {
+       "category": "磚牆",
+       "level": "4FL",
+       "type": "",
+       "spec": "",
+       "count": 5,
+       "volume": 0,
+       "area": 7.731749999999991,
+       "length": 0
+      },
+      {
+       "category": "磚牆",
+       "level": "5FL",
+       "type": "",
+       "spec": "",
+       "count": 9,
+       "volume": 0,
+       "area": 13.349999999999971,
+       "length": 0
+      },
+      {
+       "category": "結構柱",
+       "level": "4FL",
+       "type": "",
+       "spec": "",
+       "count": 6,
+       "volume": 8.57,
+       "area": 0,
+       "length": 19.20000000000001
+      },
+      {
+       "category": "結構柱",
+       "level": "5FL",
+       "type": "",
+       "spec": "",
+       "count": 12,
+       "volume": 16.6,
+       "area": 0,
+       "length": 37.2
+      },
+      {
+       "category": "結構柱",
+       "level": "RFL",
+       "type": "",
+       "spec": "",
+       "count": 4,
+       "volume": 3.29,
+       "area": 0,
+       "length": 11.999999999999991
+      },
+      {
+       "category": "結構柱",
+       "level": "夾層",
+       "type": "",
+       "spec": "",
+       "count": 10,
+       "volume": 8.47,
+       "area": 0,
+       "length": 23.99999999999999
+      },
+      {
+       "category": "結構柱",
+       "level": "2FL",
+       "type": "",
+       "spec": "",
+       "count": 6,
+       "volume": 8.57,
+       "area": 0,
+       "length": 19.20000000000001
+      },
+      {
+       "category": "結構柱",
+       "level": "1FL",
+       "type": "",
+       "spec": "",
+       "count": 6,
+       "volume": 12.72,
+       "area": 0,
+       "length": 26.999999999999996
+      },
+      {
+       "category": "結構柱",
+       "level": "筏基",
+       "type": "",
+       "spec": "",
+       "count": 6,
+       "volume": 7.02,
+       "area": 0,
+       "length": 14.400000000000002
+      },
+      {
+       "category": "結構樑",
+       "level": "4FL",
+       "type": "",
+       "spec": "",
+       "count": 23,
+       "volume": 21.46,
+       "area": 0,
+       "length": 0
+      },
+      {
+       "category": "結構樑",
+       "level": "5FL",
+       "type": "",
+       "spec": "",
+       "count": 23,
+       "volume": 20.28,
+       "area": 0,
+       "length": 0
+      },
+      {
+       "category": "結構樑",
+       "level": "RFL",
+       "type": "",
+       "spec": "",
+       "count": 9,
+       "volume": 6.41,
+       "area": 0,
+       "length": 0
+      },
+      {
+       "category": "結構樑",
+       "level": "夾層",
+       "type": "",
+       "spec": "",
+       "count": 36,
+       "volume": 36.15,
+       "area": 0,
+       "length": 0
+      },
+      {
+       "category": "結構樑",
+       "level": "2FL",
+       "type": "",
+       "spec": "",
+       "count": 23,
+       "volume": 21.35,
+       "area": 0,
+       "length": 0
+      },
+      {
+       "category": "結構樑",
+       "level": "1FL",
+       "type": "",
+       "spec": "",
+       "count": 23,
+       "volume": 21.14,
+       "area": 0,
+       "length": 0
+      },
+      {
+       "category": "結構樑",
+       "level": "筏基",
+       "type": "",
+       "spec": "",
+       "count": 12,
+       "volume": 58.05,
+       "area": 0,
+       "length": 0
+      }
+     ]
+    },
+    {
+     "file": "盛均 Takeoff Inventory - 2026-11-26-202611261114.xlsx",
+     "date": "2026-11-26",
+     "total_volume": 621.25,
+     "lines": [
+      {
+       "category": "樓板",
+       "level": "PR",
+       "type": "",
+       "spec": "",
+       "count": 5,
+       "volume": 3.53,
+       "area": 23.55607750000003,
+       "length": 0
+      },
+      {
+       "category": "樓板",
+       "level": "4FL",
+       "type": "",
+       "spec": "",
+       "count": 17,
+       "volume": 14.67,
+       "area": 97.7878999999998,
+       "length": 0
+      },
+      {
+       "category": "樓板",
+       "level": "5FL",
+       "type": "",
+       "spec": "",
+       "count": 34,
+       "volume": 29.37,
+       "area": 195.7911561704798,
+       "length": 0
+      },
+      {
+       "category": "樓板",
+       "level": "RFL",
+       "type": "",
+       "spec": "",
+       "count": 8,
+       "volume": 10.51,
+       "area": 70.04080000000086,
+       "length": 0
+      },
+      {
+       "category": "樓板",
+       "level": "夾層",
+       "type": "",
+       "spec": "",
+       "count": 16,
+       "volume": 14.27,
+       "area": 95.16402808523979,
+       "length": 0
+      },
+      {
+       "category": "樓板",
+       "level": "1FL",
+       "type": "",
+       "spec": "",
+       "count": 18,
+       "volume": 14.42,
+       "area": 96.1153999999998,
+       "length": 0
+      },
+      {
+       "category": "樓板",
+       "level": "筏基",
+       "type": "",
+       "spec": "",
+       "count": 11,
+       "volume": 60.59,
+       "area": 203.73792779210132,
+       "length": 0
+      },
+      {
+       "category": "牆",
+       "level": "4FL",
+       "type": "",
+       "spec": "",
+       "count": 55,
+       "volume": 39.01,
+       "area": 281.2688861261611,
+       "length": 0
+      },
+      {
+       "category": "牆",
+       "level": "5FL",
+       "type": "",
+       "spec": "",
+       "count": 109,
+       "volume": 75.58,
+       "area": 544.736858023231,
+       "length": 0
+      },
+      {
+       "category": "牆",
+       "level": "RFL",
+       "type": "",
+       "spec": "",
+       "count": 22,
+       "volume": 12.36,
+       "area": 86.12647000000018,
+       "length": 0
+      },
+      {
+       "category": "牆",
+       "level": "夾層",
+       "type": "",
+       "spec": "",
+       "count": 49,
+       "volume": 29.43,
+       "area": 201.1330851281345,
+       "length": 0
+      },
+      {
+       "category": "牆",
+       "level": "2FL",
+       "type": "",
+       "spec": "",
+       "count": 37,
+       "volume": 21.95,
+       "area": 161.5783252768925,
+       "length": 0
+      },
+      {
+       "category": "牆",
+       "level": "1FL",
+       "type": "",
+       "spec": "",
+       "count": 37,
+       "volume": 45.48,
+       "area": 304.5938140545835,
+       "length": 0
+      },
+      {
+       "category": "磚牆",
+       "level": "2FL",
+       "type": "",
+       "spec": "",
+       "count": 5,
+       "volume": 0,
+       "area": 7.3460000000000125,
+       "length": 0
+      },
+      {
+       "category": "磚牆",
+       "level": "4FL",
+       "type": "",
+       "spec": "",
+       "count": 5,
+       "volume": 0,
+       "area": 7.731749999999991,
+       "length": 0
+      },
+      {
+       "category": "磚牆",
+       "level": "5FL",
+       "type": "",
+       "spec": "",
+       "count": 9,
+       "volume": 0,
+       "area": 13.349999999999971,
+       "length": 0
+      },
+      {
+       "category": "結構柱",
+       "level": "4FL",
+       "type": "",
+       "spec": "",
+       "count": 6,
+       "volume": 8.57,
+       "area": 0,
+       "length": 19.20000000000001
+      },
+      {
+       "category": "結構柱",
+       "level": "5FL",
+       "type": "",
+       "spec": "",
+       "count": 12,
+       "volume": 16.6,
+       "area": 0,
+       "length": 37.2
+      },
+      {
+       "category": "結構柱",
+       "level": "RFL",
+       "type": "",
+       "spec": "",
+       "count": 4,
+       "volume": 3.29,
+       "area": 0,
+       "length": 11.999999999999991
+      },
+      {
+       "category": "結構柱",
+       "level": "夾層",
+       "type": "",
+       "spec": "",
+       "count": 10,
+       "volume": 8.47,
+       "area": 0,
+       "length": 23.99999999999999
+      },
+      {
+       "category": "結構柱",
+       "level": "2FL",
+       "type": "",
+       "spec": "",
+       "count": 6,
+       "volume": 8.57,
+       "area": 0,
+       "length": 19.20000000000001
+      },
+      {
+       "category": "結構柱",
+       "level": "1FL",
+       "type": "",
+       "spec": "",
+       "count": 6,
+       "volume": 12.72,
+       "area": 0,
+       "length": 26.999999999999996
+      },
+      {
+       "category": "結構柱",
+       "level": "筏基",
+       "type": "",
+       "spec": "",
+       "count": 6,
+       "volume": 7.02,
+       "area": 0,
+       "length": 14.400000000000002
+      },
+      {
+       "category": "結構樑",
+       "level": "4FL",
+       "type": "",
+       "spec": "",
+       "count": 23,
+       "volume": 21.46,
+       "area": 0,
+       "length": 0
+      },
+      {
+       "category": "結構樑",
+       "level": "5FL",
+       "type": "",
+       "spec": "",
+       "count": 23,
+       "volume": 20.28,
+       "area": 0,
+       "length": 0
+      },
+      {
+       "category": "結構樑",
+       "level": "RFL",
+       "type": "",
+       "spec": "",
+       "count": 9,
+       "volume": 6.41,
+       "area": 0,
+       "length": 0
+      },
+      {
+       "category": "結構樑",
+       "level": "夾層",
+       "type": "",
+       "spec": "",
+       "count": 36,
+       "volume": 36.15,
+       "area": 0,
+       "length": 0
+      },
+      {
+       "category": "結構樑",
+       "level": "2FL",
+       "type": "",
+       "spec": "",
+       "count": 23,
+       "volume": 21.35,
+       "area": 0,
+       "length": 0
+      },
+      {
+       "category": "結構樑",
+       "level": "1FL",
+       "type": "",
+       "spec": "",
+       "count": 23,
+       "volume": 21.14,
+       "area": 0,
+       "length": 0
+      },
+      {
+       "category": "結構樑",
+       "level": "筏基",
+       "type": "",
+       "spec": "",
+       "count": 12,
+       "volume": 58.05,
+       "area": 0,
+       "length": 0
+      }
+     ]
+    }
+   ],
+   "mapping": {
+    "sheet": 0,
+    "header": 0,
+    "columns": {
+     "category": "算量类型",
+     "volume": "Volume (M3)",
+     "type": "",
+     "count": "",
+     "level": "位置",
+     "spec": "",
+     "item": "行项目名称",
+     "area": "Area (M2)",
+     "length": "Length (M)"
+    },
+    "fixed": "",
+    "categories": {},
+    "types": {},
+    "ratios": {}
+   }
+  }
+ ]
+}

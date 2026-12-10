@@ -1,0 +1,2713 @@
+<!DOCTYPE html>
+<html lang="zh-TW" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>BIM 營建成本與碳排估算系統</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    colors: {
+                        dark: {
+                            bg: '#0b0f17',
+                            card: '#111827',
+                            border: '#1f2937',
+                            hover: '#1e293b'
+                        }
+                    },
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'monospace'],
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: #0b0f17; }
+        ::-webkit-scrollbar-thumb { background: #1f2937; border-radius: 3px; }
+        ::-webkit-scrollbar-thumb:hover { background: #374151; }
+        /* 讓圖表在視窗縮小時跟著縮，不撐出水平捲軸 */
+        main > div, .grid > * { min-width: 0; }
+        /* 手機：表格儲存格不換行，改成左右滑動 */
+        @media (max-width: 640px) { .overflow-x-auto table th, .overflow-x-auto table td { white-space: nowrap; } }
+    </style>
+    <style>
+        #rebar-section { display: none !important; }   /* 鋼筋已併入「計算成果與分區」，這區不再顯示 */
+        body.hide-out-rebar #rebar-section, body.hide-out-carbon #carbon-section { display: none !important; }
+    </style>
+</head>
+<body class="bg-dark-bg text-slate-200 font-sans antialiased min-h-screen flex flex-col">
+
+    <header class="bg-dark-card/80 backdrop-blur border-b border-dark-border sticky top-0 z-50">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3 min-h-16 flex items-center justify-between gap-3">
+            <div class="flex items-center space-x-3 min-w-0">
+                <div class="shrink-0 p-2 bg-gradient-to-tr from-cyan-600 to-blue-600 rounded-lg text-white shadow-lg">
+                    <i class="fa-solid fa-cubes-stacked text-xl"></i>
+                </div>
+                <div class="min-w-0">
+                    <div class="flex items-center space-x-2">
+                        <h1 class="font-bold text-sm sm:text-lg text-white tracking-wide leading-snug">BIM 營建成本與碳排估算系統</h1>
+                        <span id="sample-badge" class="hidden shrink-0 px-2 py-0.5 text-xs bg-amber-950 text-amber-400 border border-amber-800 rounded-full">示範資料</span>
+                    </div>
+                    <p class="hidden sm:block text-xs text-slate-400">Revit 明細表／Forma Takeoff 算量 + Python + GitHub Actions 自動計價</p>
+                </div>
+            </div>
+
+            <div class="shrink-0 flex items-center space-x-2 sm:space-x-4">
+                <button id="project-switch" onclick="goHome()" class="hidden items-center space-x-2 bg-cyan-950/60 hover:bg-cyan-900/60 text-cyan-300 text-xs px-3 py-2 rounded-lg border border-cyan-800 transition max-w-[8.5rem] sm:max-w-[12rem]" title="回主畫面切換專案">
+                    <i class="fa-solid fa-folder-open"></i>
+                    <span id="project-current" class="truncate font-medium">--</span>
+                    <i class="fa-solid fa-right-left text-[10px] opacity-70 shrink-0"></i>
+                </button>
+                <div class="hidden md:flex items-center space-x-2 text-xs font-mono bg-dark-bg px-3 py-1.5 rounded-lg border border-dark-border">
+                    <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
+                    <span class="text-slate-400">最後更新:</span>
+                    <span class="text-emerald-400 font-medium" id="generated-at">--</span>
+                </div>
+
+                <a id="repo-link" href="#" target="_blank" class="flex items-center space-x-2 bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs px-3 py-2 rounded-lg border border-slate-700 transition">
+                    <i class="fa-brands fa-github text-base"></i>
+                    <span class="hidden sm:inline font-medium">專題 Repository</span>
+                </a>
+            </div>
+        </div>
+    </header>
+
+    <!-- 主畫面：先建立或選擇專案 -->
+    <section id="home" class="hidden flex-grow max-w-5xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-8">
+        <div class="text-center space-y-2">
+            <h2 class="text-2xl sm:text-3xl font-bold text-white">選擇要開啟的專案</h2>
+            <p class="text-sm text-slate-400">建立新專案並放入體積檔，或打開已經有的專案，就會看到它的成本、鋼筋與碳排儀表板。</p>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-5 gap-6">
+            <!-- 建立新專案 -->
+            <form id="new-project-form" class="md:col-span-2 bg-dark-card border border-dark-border rounded-xl p-5 space-y-4" autocomplete="off">
+                <h3 class="text-sm font-semibold text-white flex items-center">
+                    <i class="fa-solid fa-folder-plus mr-2 text-emerald-400"></i>建立新專案
+                </h3>
+                <label class="block text-xs text-slate-400 space-y-1">
+                    <span>專案名稱</span>
+                    <input id="new-project-name" type="text" maxlength="40" placeholder="例如：圖書館新建工程" class="w-full bg-dark-bg border border-dark-border focus:border-emerald-500 outline-none rounded-lg px-3 py-2 text-sm text-white">
+                </label>
+                <div class="text-xs text-slate-400 space-y-1">
+                    <span>體積檔（Forma Takeoff Excel 或 Revit 明細表 CSV）</span>
+                    <label id="new-project-drop" for="new-project-file" class="block cursor-pointer border-2 border-dashed border-slate-700 hover:border-emerald-500 rounded-lg px-3 py-4 text-center transition">
+                        <i class="fa-solid fa-file-excel text-emerald-400 text-lg mb-1 block"></i>
+                        <span id="new-project-file-hint">把 .xlsx / .csv 拖到這裡，或點一下選擇檔案</span>
+                        <input id="new-project-file" type="file" accept=".xlsx,.xls,.csv" multiple class="hidden">
+                    </label>
+                </div>
+                <div id="new-project-error" class="hidden bg-rose-950/60 border border-rose-800 text-rose-300 text-xs rounded-lg p-3"></div>
+                <button type="submit" id="new-project-submit" class="w-full bg-gradient-to-r from-emerald-600 to-cyan-600 hover:from-emerald-500 hover:to-cyan-500 text-white font-medium text-sm py-2.5 rounded-lg shadow-lg transition active:scale-95">
+                    <i class="fa-solid fa-plus mr-1"></i>建立並開啟
+                </button>
+            </form>
+
+            <!-- 已經有的專案 -->
+            <div id="project-panel" class="md:col-span-3 bg-dark-card border border-dark-border rounded-xl p-5 space-y-4">
+                <div class="flex items-center justify-between gap-2">
+                    <h3 class="text-sm font-semibold text-white flex items-center">
+                        <i class="fa-solid fa-folder-tree mr-2 text-cyan-400"></i>已經有的專案
+                    </h3>
+                    <div id="project-tools" class="flex gap-2 text-[11px]">
+                        <button id="projects-export" class="bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 px-2.5 py-1 rounded-lg transition" title="把你建立的專案存成檔案，帶到別台電腦"><i class="fa-solid fa-file-export mr-1"></i>匯出</button>
+                        <label class="cursor-pointer bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 px-2.5 py-1 rounded-lg transition" title="讀入別台電腦匯出的專案檔"><i class="fa-solid fa-file-import mr-1"></i>匯入<input id="projects-import" type="file" accept=".json" class="hidden"></label>
+                    </div>
+                </div>
+                <div id="projects-note" class="hidden bg-amber-950/50 border border-amber-800 text-amber-300 text-[11px] rounded-lg p-2.5"></div>
+                <div id="project-list" class="space-y-3"></div>
+                <div id="legacy-box" class="hidden flex items-center justify-between gap-3 bg-amber-950/40 border border-amber-800 text-amber-200 text-xs rounded-lg p-3">
+                    <span>這台電腦的瀏覽器裡還有 <strong id="legacy-count">0</strong> 個舊專案，只有這台看得到。</span>
+                    <button id="legacy-upload" class="shrink-0 bg-amber-700 hover:bg-amber-600 text-white px-3 py-1.5 rounded-lg transition"><i class="fa-solid fa-cloud-arrow-up mr-1"></i>上傳共用</button>
+                </div>
+                <p class="text-[11px] text-slate-500"><span id="member-note">* 專案存在 GitHub repo 的 data/projects.json。建立、新增版本或刪除時需要 GitHub 權杖（每台電腦第一次輸入一次）。「選手大樓」是網站的正式資料。專案右邊的 <i class="fa-solid fa-earth-asia"></i>／<i class="fa-solid fa-lock"></i> 可切換公開或私人：私人專案只有輸入過權杖的組員看得到。</span>
+                    <span id="visitor-note" class="hidden">* 目前顯示公開的專案。</span>
+                    <button id="member-login" class="hidden underline hover:text-slate-300">組員登入</button>
+                    <button id="builtin-restore" onclick="restoreBuiltin()" class="hidden underline hover:text-slate-300">還原「選手大樓」</button>
+                    <button id="token-forget" class="hidden underline hover:text-slate-300">清除這台電腦存的權杖</button></p>
+            </div>
+        </div>
+    </section>
+
+    <!-- 輸入 GitHub 權杖 -->
+    <div id="token-dialog" class="hidden fixed inset-0 z-[60] bg-black/70 items-center justify-center p-4">
+        <div class="bg-dark-card border border-dark-border rounded-xl p-5 w-full max-w-lg space-y-3 text-xs text-slate-300">
+            <h3 class="text-sm font-semibold text-white flex items-center"><i class="fa-brands fa-github mr-2"></i>輸入 GitHub 權杖才能存專案</h3>
+            <p>專案會存到 GitHub repo，所以需要一個有寫入權限的權杖。每台電腦只要輸入一次，會記在這台電腦的瀏覽器裡。</p>
+            <ol class="list-decimal pl-5 space-y-1 text-slate-400">
+                <li>打開 <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" class="text-cyan-400 underline">GitHub 建立權杖頁面</a>（Fine-grained token）</li>
+                <li>Resource owner 選本專案所屬的 GitHub 帳號，Repository access 選 Only select repositories → <strong class="text-slate-200">bim-cost-estimator</strong></li>
+                <li>Permissions → Repository permissions → <strong class="text-slate-200">Contents</strong> 選 Read and write</li>
+                <li>按 Generate token，把 github_pat_ 開頭的那串貼到下面</li>
+            </ol>
+            <input id="token-input" type="password" placeholder="github_pat_…" class="w-full bg-dark-bg border border-dark-border focus:border-cyan-500 outline-none rounded-lg px-3 py-2 text-sm text-white font-mono">
+            <div id="token-error" class="hidden bg-rose-950/60 border border-rose-800 text-rose-300 rounded-lg p-2.5"></div>
+            <p class="text-[11px] text-slate-500">權杖等於密碼，不要貼在公用電腦，也不要傳給別人。</p>
+            <div class="flex justify-end gap-2">
+                <button id="token-cancel" class="bg-slate-800 hover:bg-slate-700 border border-slate-700 px-3 py-1.5 rounded-lg transition">取消</button>
+                <button id="token-save" class="bg-cyan-700 hover:bg-cyan-600 text-white px-3 py-1.5 rounded-lg transition">確認並儲存</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 參數映射：檔案欄位、類型名稱對照成網站認得的格式 -->
+    <div id="mapping-dialog" class="hidden fixed inset-0 z-[60] bg-black/70 items-center justify-center p-4">
+        <div class="bg-dark-card border border-dark-border rounded-xl w-full max-w-3xl max-h-[90vh] flex flex-col text-xs">
+            <div class="p-4 border-b border-dark-border">
+                <h3 class="text-sm font-semibold text-white"><i class="fa-solid fa-table-list mr-2 text-cyan-400"></i>欄位與類型對照</h3>
+                <p class="text-slate-400 mt-1"><span id="mapping-file" class="text-slate-200"></span>：每個專案匯出的欄位、類型名稱不同，請確認下面的對照（黃色是需要你看一下的）。確定後會記在這個專案，下次上傳自動套用。</p>
+            </div>
+            <div id="mapping-body" class="p-4 overflow-y-auto space-y-2 flex-1"></div>
+            <div class="p-4 border-t border-dark-border flex flex-col sm:flex-row sm:items-center gap-3">
+                <div id="mapping-status" class="flex-1"></div>
+                <div class="flex gap-2 justify-end">
+                    <button id="mapping-cancel" class="bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 px-3 py-1.5 rounded-lg transition">取消</button>
+                    <button id="mapping-ok" class="bg-gradient-to-r from-emerald-600 to-cyan-600 text-white px-4 py-1.5 rounded-lg transition">確定，開始計算</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <main id="dashboard" class="hidden flex-grow max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+
+        <div id="load-error" class="hidden bg-rose-950/60 border border-rose-800 text-rose-300 text-sm rounded-xl p-4"></div>
+
+        <!-- 上傳體積檔：在瀏覽器裡重算，不會改到網站上的資料 -->
+        <div id="upload-section" class="bg-dark-card border border-dark-border rounded-xl p-4">
+            <div class="flex flex-col md:flex-row md:items-center gap-4">
+                <div class="md:w-80 shrink-0">
+                    <h3 class="text-sm font-semibold text-white flex items-center">
+                        <i class="fa-solid fa-file-arrow-up mr-2 text-emerald-400"></i>放入新的體積檔
+                    </h3>
+                    <p id="upload-desc" class="text-xs text-slate-400 mt-1">Forma Takeoff 匯出的 Excel，或 Revit 明細表 CSV。放進來就用最新單價重算整頁（只在你的瀏覽器裡預覽）。</p>
+                </div>
+                <label id="upload-drop" for="upload-input" class="flex-1 cursor-pointer border-2 border-dashed border-slate-700 hover:border-emerald-500 rounded-lg px-4 py-4 text-center text-xs text-slate-400 transition">
+                    <i class="fa-solid fa-file-excel text-emerald-400 text-lg mb-1 block"></i>
+                    <span id="upload-hint">把 .xlsx / .csv 拖到這裡，或點一下選擇檔案（可一次選多個，例如柱、梁、板明細表）</span>
+                    <input id="upload-input" type="file" accept=".xlsx,.xls,.csv" multiple class="hidden">
+                </label>
+            </div>
+            <div id="upload-error" class="hidden mt-3 bg-rose-950/60 border border-rose-800 text-rose-300 text-xs rounded-lg p-3"></div>
+            <div id="upload-result" class="hidden mt-3 bg-emerald-950/40 border border-emerald-800 text-emerald-200 text-xs rounded-lg p-3 space-y-2">
+                <div id="upload-summary"></div>
+                <div class="flex flex-wrap gap-2">
+                    <button id="upload-remap" class="hidden bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 px-3 py-1.5 rounded-lg transition"><i class="fa-solid fa-table-list mr-1"></i>調整欄位對照</button>
+                    <button id="upload-download" class="bg-emerald-700 hover:bg-emerald-600 text-white px-3 py-1.5 rounded-lg transition"><i class="fa-solid fa-download mr-1"></i>下載 quantities.csv</button>
+                    <a id="upload-github" data-official href="#" target="_blank" class="bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 px-3 py-1.5 rounded-lg transition"><i class="fa-brands fa-github mr-1"></i>上傳到 GitHub 存成新版本</a>
+                    <button data-official onclick="location.reload()" class="bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 px-3 py-1.5 rounded-lg transition"><i class="fa-solid fa-rotate-left mr-1"></i>還原網站資料</button>
+                </div>
+                <p data-official class="text-[11px] text-emerald-300/80">要讓大家都看到：按「下載 quantities.csv」，再到 GitHub 的 data 資料夾上傳覆蓋同名檔案（data 裡如果有 quantities.xlsx 要刪掉），約 1 分鐘後網站會自動建立新版本。</p>
+            </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-4 gap-4">
+
+            <!-- 最新單價 -->
+            <div class="bg-dark-card border border-dark-border rounded-xl p-4 flex flex-col justify-between relative overflow-hidden">
+                <div class="absolute -right-4 -bottom-4 opacity-10 text-cyan-500 pointer-events-none">
+                    <i class="fa-solid fa-chart-line text-8xl"></i>
+                </div>
+                <div class="flex justify-between items-start mb-2">
+                    <span class="text-xs text-slate-400 font-medium tracking-wider">最新混凝土單價（<span id="price-region">--</span>）</span>
+                    <span class="text-[10px] bg-slate-800 text-slate-300 px-1.5 py-0.5 rounded font-mono" id="price-month">--</span>
+                </div>
+                <div>
+                    <div class="flex items-baseline space-x-2">
+                        <span class="text-2xl font-bold font-mono text-white" id="price-280">--</span>
+                        <span class="text-xs text-slate-400">/ m³</span>
+                        <span class="text-xs font-medium" id="price-280-change"></span>
+                    </div>
+                    <p class="text-xs text-slate-400 mt-1">280 kgf/cm² 預拌混凝土・工地交貨</p>
+                </div>
+                <div class="mt-3 pt-2 border-t border-dark-border/60 flex justify-between text-[11px] text-slate-400 font-mono">
+                    <span>210 kgf: <strong class="text-slate-300" id="price-210">--</strong></span>
+                    <span>350 kgf: <strong class="text-slate-300" id="price-350">--</strong></span>
+                </div>
+            </div>
+
+            <!-- 目前模型版本 -->
+            <div id="model-card" class="bg-dark-card border border-dark-border rounded-xl p-4 flex flex-col justify-between">
+                <div class="flex justify-between items-start mb-2">
+                    <span class="text-xs text-slate-400 font-medium tracking-wider">目前計算模型</span>
+                    <span class="px-2 py-0.5 text-[10px] font-semibold bg-cyan-950 text-cyan-400 border border-cyan-800 rounded" id="active-version-badge">--</span>
+                </div>
+                <div>
+                    <div class="text-base font-bold text-white font-mono truncate" id="active-filename">--</div>
+                    <div class="text-xs text-slate-400 mt-0.5 flex items-center space-x-2">
+                        <span><i class="fa-regular fa-clock mr-1"></i>匯入日期: <span id="active-date">--</span></span>
+                        <span id="active-author-dot">•</span>
+                        <span id="active-author">--</span>
+                    </div>
+                </div>
+                <div class="mt-3 pt-2 border-t border-dark-border/60 flex items-start justify-between gap-3">
+                    <span class="text-xs text-slate-400 whitespace-nowrap">體積來源:</span>
+                    <span class="text-xs font-mono text-emerald-400 flex items-start text-right break-all">
+                        <i class="fa-solid fa-file-excel text-[10px] mr-1 mt-0.5"></i><span id="active-source">Forma Takeoff 匯出</span>
+                    </span>
+                </div>
+            </div>
+
+            <!-- GitHub Actions（只給組員看） -->
+            <div id="actions-card" class="lg:col-span-2 bg-gradient-to-r from-dark-card via-dark-card to-slate-900 border border-dark-border rounded-xl p-4 flex flex-col justify-between">
+                <div class="flex justify-between items-center mb-2">
+                    <div class="flex items-center space-x-2">
+                        <i class="fa-solid fa-bolt text-amber-400"></i>
+                        <span class="text-xs font-semibold text-white tracking-wider">GitHub Actions 自動化 Pipeline</span>
+                    </div>
+                    <span class="text-[11px] text-slate-400 font-mono">Workflow: <code class="text-cyan-400">bim_auto_cost.yml</code></span>
+                </div>
+
+                <p class="text-xs text-slate-400 mb-3">
+                    每週一 08:00 自動檢查：讀取 Revit 明細表或 Takeoff 匯出的體積 → 下載工程會單價與主計總處物價指數 → 重新計算成本 → 更新本頁。上傳新的匯出檔時也會立即重算。
+                </p>
+
+                <div class="flex items-center space-x-3">
+                    <a id="run-pipeline-link" href="#" target="_blank" class="flex-1 bg-gradient-to-r from-cyan-600 to-blue-600 hover:from-cyan-500 hover:to-blue-500 text-white font-medium text-xs py-2.5 px-4 rounded-lg shadow-lg flex items-center justify-center space-x-2 transition active:scale-95">
+                        <i class="fa-solid fa-play"></i>
+                        <span>前往 GitHub 手動執行重新估算</span>
+                    </a>
+                    <div class="flex items-center space-x-1.5 text-xs text-slate-400 bg-dark-bg px-3 py-2 rounded-lg border border-dark-border">
+                        <i class="fa-solid fa-circle-check text-emerald-400"></i>
+                        <span class="font-mono" id="pipeline-status-text">--</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <div class="bg-dark-card border border-dark-border rounded-xl p-4">
+                <div class="flex items-center justify-between text-slate-400 text-xs mb-2">
+                    <span>混凝土總體積</span>
+                    <i class="fa-solid fa-cube text-cyan-400"></i>
+                </div>
+                <div class="flex items-baseline justify-between">
+                    <span class="text-2xl font-bold font-mono text-white" id="kpi-volume">--</span>
+                    <span class="text-xs font-mono text-slate-400">m³</span>
+                </div>
+                <div class="mt-2 text-[11px] text-slate-400" id="kpi-volume-diff"></div>
+            </div>
+
+            <div class="bg-dark-card border border-dark-border rounded-xl p-4">
+                <div class="flex items-center justify-between text-slate-400 text-xs mb-2">
+                    <span id="kpi-cost-label">動態總估算成本</span>
+                    <i class="fa-solid fa-coins text-amber-400"></i>
+                </div>
+                <div class="flex items-baseline justify-between">
+                    <span class="text-2xl font-bold font-mono text-cyan-400" id="kpi-cost">--</span>
+                </div>
+                <div class="mt-2 text-[11px] text-slate-400" id="kpi-cost-diff"></div>
+            </div>
+
+            <div class="bg-dark-card border border-dark-border rounded-xl p-4">
+                <div class="flex items-center justify-between text-slate-400 text-xs mb-2">
+                    <span id="kpi-price-effect-label">本月成本變動（單價影響）</span>
+                    <i class="fa-solid fa-tag text-emerald-400"></i>
+                </div>
+                <div class="flex items-baseline justify-between">
+                    <span class="text-2xl font-bold font-mono text-white" id="kpi-price-effect">--</span>
+                </div>
+                <div class="mt-2 text-[11px] text-slate-400">
+                    <span>與上個月單價相比，體積不變</span>
+                </div>
+            </div>
+
+            <div class="bg-dark-card border border-dark-border rounded-xl p-4">
+                <div class="flex items-center justify-between text-slate-400 text-xs mb-2">
+                    <span>結構元件總數</span>
+                    <i class="fa-solid fa-building text-blue-400"></i>
+                </div>
+                <div class="flex items-baseline justify-between">
+                    <span class="text-2xl font-bold font-mono text-white" id="kpi-elements">--</span>
+                    <span class="text-xs font-mono text-slate-400">個物件</span>
+                </div>
+                <div class="mt-2 text-[11px] text-slate-400" id="kpi-elements-detail"></div>
+            </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            <div class="bg-dark-card border border-dark-border rounded-xl p-5 flex flex-col justify-between">
+                <div class="flex items-center justify-between mb-4">
+                    <h3 class="text-sm font-semibold text-white flex items-center">
+                        <i class="fa-solid fa-chart-pie mr-2 text-cyan-400"></i>各結構構件體積占比 (m³)
+                    </h3>
+                    <span class="text-xs text-slate-400 font-mono" id="pie-source">Forma Takeoff</span>
+                </div>
+                <div class="relative h-64 flex items-center justify-center">
+                    <canvas id="volumePieChart"></canvas>
+                </div>
+                <div class="mt-4 grid grid-cols-2 gap-2 text-xs font-mono border-t border-dark-border pt-3" id="pie-legend"></div>
+            </div>
+
+            <div class="lg:col-span-2 bg-dark-card border border-dark-border rounded-xl p-5 flex flex-col justify-between">
+                <div class="flex flex-wrap gap-2 items-center justify-between mb-4">
+                    <div>
+                        <h3 class="text-sm font-semibold text-white flex items-center">
+                            <i id="trend-icon" class="fa-solid fa-stairs mr-2 text-emerald-400"></i><span id="trend-title">階段成本（依施工順序：基礎 → 各樓層 → 屋頂）</span>
+                        </h3>
+                        <p class="text-xs text-slate-400" id="trend-desc">目前模型每一階段的成本與累計；項目依下方「計算成果與分區」的勾選</p>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <div class="flex items-center space-x-1 bg-dark-bg p-1 rounded-lg border border-dark-border text-xs" id="trend-tabs">
+                            <button data-trend="stage" class="px-2.5 py-1 rounded transition">階段成本</button>
+                            <button data-trend="version" class="px-2.5 py-1 rounded transition">版本比較</button>
+                        </div>
+                        <div class="flex items-center space-x-1 bg-dark-bg p-1 rounded-lg border border-dark-border" id="version-buttons"></div>
+                    </div>
+                </div>
+
+                <div class="relative h-64" id="stage-box">
+                    <canvas id="stageChart"></canvas>
+                    <div id="stage-empty" class="hidden absolute inset-0 flex items-center justify-center text-xs text-slate-500 text-center px-6"></div>
+                </div>
+                <div class="relative h-64 hidden" id="version-box">
+                    <canvas id="versionTrendChart"></canvas>
+                </div>
+                <div class="flex justify-between text-[11px] font-mono mt-1">
+                    <span class="text-cyan-400" id="trend-axis-left">各階段成本 (萬元)</span>
+                    <span class="text-amber-400" id="trend-axis-right">累計成本 (萬元)</span>
+                </div>
+
+                <div class="mt-4 pt-3 border-t border-dark-border flex flex-wrap gap-2 items-center justify-between text-xs text-slate-400">
+                    <div class="flex flex-wrap items-center gap-x-4 gap-y-1" id="trend-legend"></div>
+                    <span class="font-mono text-[11px] text-slate-400" id="trend-hint"></span>
+                </div>
+            </div>
+        </div>
+
+        <!-- 計算成果：勾選要算的項目，依樓層或構件分區 -->
+        <div id="zone-section" class="hidden bg-dark-card border border-dark-border rounded-xl p-5">
+            <div class="flex flex-wrap gap-3 items-start justify-between mb-4">
+                <div>
+                    <h3 class="text-sm font-semibold text-white flex items-center"><i class="fa-solid fa-layer-group mr-2 text-cyan-400"></i>計算成果與分區</h3>
+                    <p class="text-xs text-slate-400 mt-1">勾選要算的成果，再選分組方式。<span id="zone-model"></span></p>
+                </div>
+                <label class="text-xs text-slate-300 flex items-center gap-2">分組
+                    <select id="zone-group" class="bg-dark-bg border border-dark-border rounded px-2 py-1 text-xs text-white">
+                        <option value="all">整棟</option>
+                        <option value="level">依樓層</option>
+                        <option value="category">依構件類別</option>
+                        <option value="level-category">依樓層＋構件</option>
+                    </select>
+                </label>
+            </div>
+            <div id="zone-outputs" class="flex flex-wrap gap-2 text-xs mb-4"></div>
+            <div class="overflow-x-auto">
+                <table class="w-full text-left text-xs">
+                    <thead id="zone-head" class="text-slate-400 border-b border-dark-border"></thead>
+                    <tbody id="zone-body" class="divide-y divide-dark-border"></tbody>
+                    <tfoot id="zone-foot" class="border-t-2 border-dark-border font-semibold"></tfoot>
+                </table>
+            </div>
+            <details class="mt-3"><summary class="text-[11px] text-slate-400 cursor-pointer select-none">計算方式與資料來源（點開看）</summary><p id="zone-note" class="text-[11px] text-slate-500 mt-2"></p></details>
+        </div>
+
+        <!-- 近 12 個月成本走勢 -->
+        <div class="bg-dark-card border border-dark-border rounded-xl p-5">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+                <div>
+                    <h3 class="text-sm font-semibold text-white flex items-center">
+                        <i class="fa-solid fa-chart-line mr-2 text-amber-400"></i>近 12 個月材料成本走勢（目前模型 × 每月單價）
+                    </h3>
+                    <p class="text-xs text-slate-400" id="trend12-desc">數量固定為目前版本，只看各材料單價漲跌；以第一個月為 0%，滑過可看金額</p>
+                </div>
+                <div id="trend12-legend" class="flex flex-wrap gap-3 text-[11px] text-slate-300"></div>
+            </div>
+            <div class="relative h-56">
+                <canvas id="costHistoryChart"></canvas>
+            </div>
+        </div>
+
+        <!-- 6D 永續：混凝土蘊含碳 -->
+        <div id="carbon-section" class="hidden bg-dark-card border border-dark-border rounded-xl p-5">
+            <div class="flex flex-wrap gap-2 items-start justify-between mb-4">
+                <div>
+                    <h3 class="text-sm font-semibold text-white flex items-center">
+                        <i class="fa-solid fa-leaf mr-2 text-emerald-400"></i>6D 永續：<span id="carbon-title">混凝土</span>蘊含碳排放
+                    </h3>
+                    <p class="text-xs text-slate-400">數量 × 碳排係數，統一採用內政部建研所《低碳（低蘊含碳）建築評估手冊》（LEBR，2025 年版）附錄一 ABRI 初級資材碳排資料庫（P-LCC, 2022）</p>
+                </div>
+                <span class="text-xs font-mono text-slate-400" id="carbon-version">--</span>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                <div class="bg-dark-bg border border-dark-border rounded-xl p-4 flex flex-col justify-center">
+                    <span class="text-xs text-slate-400" id="carbon-total-label">混凝土蘊含碳總量</span>
+                    <div class="flex items-baseline space-x-2 mt-1">
+                        <span class="text-3xl font-bold font-mono text-emerald-400" id="carbon-total">--</span>
+                        <span class="text-xs text-slate-400">公噸 CO₂e</span>
+                    </div>
+                    <p class="text-[11px] text-slate-400 mt-2" id="carbon-equiv"></p>
+                </div>
+
+                <div class="lg:col-span-2 overflow-x-auto">
+                    <table class="w-full text-left text-xs font-mono">
+                        <thead>
+                            <tr class="bg-dark-bg text-slate-400 border-b border-dark-border">
+                                <th class="p-2.5 rounded-l">構件</th>
+                                <th class="p-2.5 text-right">數量</th>
+                                <th class="hidden sm:table-cell p-2.5 text-right">係數 (kgCO₂e)</th>
+                                <th class="p-2.5 text-right rounded-r"><span class="sm:hidden">碳排 t</span><span class="hidden sm:inline">碳排 (公噸 CO₂e)</span></th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-dark-border/60 text-slate-200" id="carbon-table-body"></tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- 各版本碳排比較 -->
+            <div id="carbon-versions" class="hidden mt-5 pt-4 border-t border-dark-border">
+                <div class="flex flex-wrap gap-2 items-baseline justify-between mb-2">
+                    <h4 class="text-xs font-semibold text-white"><i class="fa-solid fa-chart-column mr-1.5 text-emerald-400"></i>各版本碳排比較（公噸 CO₂e）</h4>
+                    <span id="carbon-versions-legend" class="flex items-center gap-3 text-[11px] text-slate-300">
+                        <span class="flex items-center"><span class="w-3 h-3 rounded mr-1.5" style="background:#10b981"></span>混凝土</span>
+                        <span class="flex items-center"><span class="w-3 h-3 rounded mr-1.5" style="background:#f97316"></span>鋼筋</span>
+                    </span>
+                </div>
+                <div class="relative h-52"><canvas id="carbonVersionChart"></canvas></div>
+                <div class="overflow-x-auto mt-3">
+                    <table class="w-full text-left text-xs font-mono">
+                        <thead><tr class="bg-dark-bg text-slate-400 border-b border-dark-border">
+                            <th class="p-2.5">版本</th><th class="p-2.5 text-right">體積 m³</th><th class="p-2.5 text-right">混凝土</th><th class="p-2.5 text-right">鋼筋</th>
+                            <th class="p-2.5 text-right">合計</th><th class="p-2.5 text-right">較前一版</th><th class="p-2.5 text-right">每 m³ (kg)</th>
+                        </tr></thead>
+                        <tbody id="carbon-versions-body" class="divide-y divide-dark-border/60 text-slate-200"></tbody>
+                    </table>
+                </div>
+                <p id="carbon-versions-note" class="text-[11px] text-slate-500 mt-2"></p>
+            </div>
+
+            <p class="mt-4 pt-3 border-t border-dark-border text-xs text-slate-400">
+                * 係數：<span id="carbon-note">--</span>。<span id="carbon-scope">目前只算混凝土材料，尚未含鋼筋、模板與施工機具的碳排。</span>
+            </p>
+        </div>
+
+        <!-- 鋼筋重量與成本 -->
+        <div id="rebar-section" class="hidden bg-dark-card border border-dark-border rounded-xl p-5">
+            <div class="flex flex-wrap gap-2 items-start justify-between mb-4">
+                <div>
+                    <h3 class="text-sm font-semibold text-white flex items-center">
+                        <i class="fa-solid fa-bars-staggered mr-2 text-orange-400"></i>鋼筋重量與成本
+                        <span class="ml-2 px-1.5 py-0.5 text-[10px] bg-amber-950 text-amber-400 border border-amber-800 rounded">代表配筋推算</span>
+                    </h3>
+                    <p class="text-xs text-slate-400">各類型體積 × 鋼筋比（kg/m³）＋ 損耗搭接，再 × 工程會鋼筋單價</p>
+                </div>
+                <span class="text-xs font-mono text-slate-400" id="rebar-version">--</span>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                <div class="space-y-3">
+                    <div class="bg-dark-bg border border-dark-border rounded-xl p-4">
+                        <span class="text-xs text-slate-400">鋼筋總重（含損耗）</span>
+                        <div class="flex items-baseline space-x-2 mt-1">
+                            <span class="text-3xl font-bold font-mono text-orange-400" id="rebar-gross">--</span>
+                            <span class="text-xs text-slate-400">公噸</span>
+                        </div>
+                        <p class="text-[11px] text-slate-400 mt-2" id="rebar-net"></p>
+                    </div>
+                    <div class="bg-dark-bg border border-dark-border rounded-xl p-4 text-xs font-mono space-y-2">
+                        <div class="flex justify-between"><span class="text-slate-400">鋼筋單價</span><span class="text-white" id="rebar-price">--</span></div>
+                        <div class="flex justify-between"><span class="text-slate-400">鋼筋成本</span><span class="text-orange-400 font-semibold" id="rebar-cost">--</span></div>
+                    </div>
+                </div>
+
+                <div class="lg:col-span-2 overflow-x-auto">
+                    <table class="w-full text-left text-xs font-mono">
+                        <thead>
+                            <tr class="bg-dark-bg text-slate-400 border-b border-dark-border">
+                                <th class="p-2.5 rounded-l">構件</th>
+                                <th class="p-2.5">類型</th>
+                                <th class="p-2.5 text-right">個數</th>
+                                <th class="p-2.5 text-right">體積 (m³)</th>
+                                <th class="p-2.5 text-right">鋼筋比 (kg/m³)</th>
+                                <th class="p-2.5 text-right rounded-r">重量 (公噸)</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-dark-border/60 text-slate-200" id="rebar-table-body"></tbody>
+                    </table>
+                </div>
+            </div>
+
+            <p class="mt-4 pt-3 border-t border-dark-border text-xs text-slate-400 space-y-1">
+                <span class="block">* 鋼筋比：<span id="rebar-assumption">--</span></span>
+                <span class="block">* 損耗：<span id="rebar-loss-note">--</span></span>
+                <span class="block">* 單價：<span id="rebar-price-note">--</span></span>
+            </p>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            <div id="detail-card" class="lg:col-span-2 bg-dark-card border border-dark-border rounded-xl p-5 flex flex-col justify-between">
+                <div>
+                    <div class="flex items-center justify-between mb-4">
+                        <h3 class="text-sm font-semibold text-white flex items-center">
+                            <i class="fa-solid fa-table-list mr-2 text-blue-400"></i>混凝土體積與單價計算明細
+                        </h3>
+                        <span class="text-xs font-mono text-slate-400" id="table-version">--</span>
+                    </div>
+
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left text-xs font-mono">
+                            <thead>
+                                <tr class="bg-dark-bg text-slate-400 border-b border-dark-border">
+                                    <th class="p-2.5 rounded-l">Revit 結構類別</th>
+                                    <th class="p-2.5">材質規格</th>
+                                    <th class="p-2.5 text-right">體積 (m³)</th>
+                                    <th class="p-2.5 text-right">最新單價</th>
+                                    <th class="p-2.5 text-right rounded-r">小計金額 (NT$)</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-dark-border/60 text-slate-200" id="quantities-table-body"></tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <div class="mt-4 pt-3 border-t border-dark-border flex items-start justify-between gap-4 text-xs text-slate-400">
+                    <span>* 體積來自 <span id="table-source">Forma Takeoff 匯出</span>檔；單價：<span id="price-note">--</span></span>
+                    <span class="font-mono font-semibold text-white" id="table-total-sum" style="white-space:nowrap">--</span>
+                </div>
+            </div>
+
+            <div id="logs-card" class="bg-dark-card border border-dark-border rounded-xl p-5 flex flex-col justify-between">
+                <div>
+                    <div class="flex items-center justify-between mb-3">
+                        <h3 class="text-sm font-semibold text-white flex items-center">
+                            <i class="fa-solid fa-terminal mr-2 text-cyan-400"></i>最近一次 Workflow 執行日誌
+                        </h3>
+                    </div>
+                    <div class="bg-black/80 rounded-lg p-3 font-mono text-[11px] text-slate-300 h-64 overflow-y-auto space-y-1.5 border border-dark-border" id="terminal-logs"></div>
+                </div>
+                <div class="mt-3 text-[11px] text-slate-400 font-mono" id="log-source">由 scripts/build_data.py 實際輸出</div>
+            </div>
+        </div>
+
+        <!-- 更新日誌 -->
+        <div id="changelog-section" class="hidden bg-dark-card border border-dark-border rounded-xl p-5">
+            <h3 class="text-sm font-semibold text-white flex items-center mb-4">
+                <i class="fa-solid fa-clock-rotate-left mr-2 text-blue-400"></i>更新日誌
+            </h3>
+            <div class="space-y-4" id="changelog-list"></div>
+        </div>
+
+    </main>
+
+    <footer class="bg-dark-card border-t border-dark-border mt-8 py-4">
+        <div class="max-w-7xl mx-auto px-4 text-center text-xs text-slate-400 font-mono">
+            BIM 營建成本與碳排估算系統專題成果展示 • Revit 明細表／Forma Takeoff + Python + GitHub Actions
+        </div>
+    </footer>
+
+    <script>
+        // 改成你的 GitHub repo 網址
+        const REPO_FALLBACK = 'https://github.com/Zzzero980127/bim-cost-estimator';   // 本機開檔時用
+        // 從 GitHub Pages 網址推回 repo（帳號.github.io/repo → github.com/帳號/repo），換帳號部署也不用改
+        const REPO_URL = (() => {
+            const h = location.hostname, seg = location.pathname.split('/').filter(Boolean)[0];
+            return h.endsWith('.github.io') && seg ? `https://github.com/${h.split('.')[0]}/${seg}` : REPO_FALLBACK;
+        })();
+
+        const ELEMENT_NAMES = {
+            floors: 'Structural Floors (樓板)',
+            columns: 'Structural Columns (結構柱)',
+            beams: 'Structural Framing (結構梁)',
+            walls: 'Structural Walls (剪力牆)'
+        };
+        const SHORT_NAMES = { floors: '板', columns: '柱', beams: '梁', walls: '牆' };
+        const COLORS = { floors: '#06b6d4', columns: '#3b82f6', beams: '#10b981', walls: '#f59e0b' };
+        const ORDER = ['floors', 'columns', 'beams', 'walls'];
+
+        const TAG_COLORS = { INFO: 'text-blue-400', TAKEOFF: 'text-amber-400', MODEL: 'text-cyan-400', PRICE: 'text-purple-400', CARBON: 'text-emerald-400', REBAR: 'text-orange-400', WARN: 'text-rose-400', CERT: 'text-amber-400', SUCCESS: 'text-emerald-400' };
+
+        let data, volumePieChart, versionTrendChart, costHistoryChart, carbonVersionChart, stageChart;
+
+        const nt = n => 'NT$ ' + Math.round(n).toLocaleString('en-US');
+        const signed = (n, fmt) => (n > 0 ? '+' : n < 0 ? '−' : '±') + fmt(Math.abs(n));
+
+        function priceFor(el, prices) {
+            return prices[el.grade] ?? prices['280'] ?? Object.values(prices)[0];
+        }
+
+        function diffSpan(n, fmt) {
+            const cls = n > 0 ? 'text-rose-400' : n < 0 ? 'text-emerald-400' : 'text-slate-400';
+            return `<span class="${cls} font-medium">${signed(n, fmt)}</span>`;
+        }
+
+        async function init() {
+            document.getElementById('repo-link').href = REPO_URL;
+            document.getElementById('run-pipeline-link').href = REPO_URL + '/actions/workflows/bim_auto_cost.yml';
+
+            try {
+                // 離線版（scripts/export_offline.py 產生）會把資料直接嵌在頁面裡
+                data = window.EMBEDDED_DATA || await (await fetch('data.json', { cache: 'no-store' })).json();
+            } catch (e) {
+                const box = document.getElementById('load-error');
+                box.classList.remove('hidden');
+                box.innerHTML = '讀不到 data.json。直接雙擊開啟 HTML 時瀏覽器會擋下讀檔，請改用 <code>python -m http.server</code> 或放到 GitHub Pages 上開啟。';
+                return;
+            }
+
+            setupUpload();
+            setupZones();
+            await loadRates();
+            setupHome();
+            // 網址後面有 #project=… 就直接開那個專案（重新整理不會跳回主畫面），否則先顯示主畫面
+            const id = new URLSearchParams(location.hash.slice(1)).get('project');
+            await refreshProjects();
+            if (id && (id === BUILTIN.id || findProject(id))) await openProject(id);
+            else showHome();
+            // 主畫面跟專案之間切換一律重新載入，避免上一個專案的資料殘留
+            window.addEventListener('hashchange', () => location.reload());
+        }
+
+        async function renderDashboard() {
+            renderHeader();
+            // 等字型載入完再畫圖，否則圖表用預設字型量寬度，換字型後刻度會壓到軸標題
+            await document.fonts.ready;
+            initCharts();
+            renderTrend();
+            renderVersionButtons();
+            showVersion(data.versions.length - 1);
+            renderRebar();
+            renderZones();
+            renderCarbonVersions();
+            renderLogs();
+            renderChangelog();
+        }
+
+        function renderHeader() {
+            const p = data.prices, prev = data.previous_prices;
+            document.getElementById('sample-badge').classList.toggle('hidden', !data.is_sample);
+            document.getElementById('generated-at').innerText = data.generated_at;
+            document.getElementById('pipeline-status-text').innerText = data.generated_at;
+            document.getElementById('price-month').innerText = data.price_month;
+            document.getElementById('price-region').innerText = data.region;
+            document.getElementById('price-note').innerHTML =
+                `工程會「預拌混凝土價格調查」${data.region} ${data.base_period} 基準價 × 主計總處營造工程物價指數「水泥及其製品類」（${data.base_period}：${data.base_index} → ${data.price_month}：${data.latest_index}）`;
+            document.getElementById('price-280').innerText = nt(p['280']);
+            document.getElementById('price-210').innerText = p['210'] ? nt(p['210']) : '--';
+            document.getElementById('price-350').innerText = p['350'] ? nt(p['350']) : '--';
+
+            const pct = (p['280'] - prev['280']) / prev['280'] * 100;
+            document.getElementById('price-280-change').innerHTML = diffSpan(pct, v => v.toFixed(1) + '%');
+
+            renderPriceTrend();
+        }
+
+        // ---------- 各材料每月成本：目前數量 × 每月單價（單價依主計總處指數逐月調整） ----------
+        // 混凝土用逐月單價表直接算；鋼筋、模板、紅磚 = 目前成本 × 該月指數 ÷ 最新月指數。綠化、太陽能單價固定，不列。
+        function materialSeries() {
+            const months = (data.cost_history || []).map(c => c.month);
+            if (!months.length) return { months, mats: [] };
+            const ex = data.calc?.extra_index || {}, last = months[months.length - 1];
+            const scaled = (cur, series) => {
+                if (!cur || !series || series[last] == null) return null;
+                const vals = months.map(m => series[m] != null ? cur * series[m] / series[last] : null);
+                return vals.some(v => v == null) ? null : vals;
+            };
+            const x = zoneExtra || {};
+            const rebarCost = x.rebarCost ?? data.rebar?.cost;
+            const mats = [
+                { key: 'concrete', label: '混凝土', color: '#06b6d4', vals: data.cost_history.map(c => c.cost) },
+                { key: 'rebar', label: '鋼筋', color: '#f97316', vals: scaled(rebarCost, data.calc?.rebar_index) },
+                { key: 'formwork', label: '模板', color: '#38bdf8', vals: scaled(x.formwork, ex.formwork?.series) },
+                { key: 'brick', label: '紅磚', color: '#f43f5e', vals: scaled(x.brick, ex.brick?.series) },
+            ].filter(m => m.vals);
+            return { months, mats };
+        }
+
+        function renderPriceTrend() {
+            const { months, mats } = materialSeries();
+            // 本月成本變動：最新月 − 上個月，只看單價造成的差異
+            const n = months.length;
+            const effect = n > 1 ? mats.reduce((t, m) => t + m.vals[n - 1] - m.vals[n - 2], 0) : 0;
+            document.getElementById('kpi-price-effect-label').innerText = `本月成本變動（${mats.map(m => m.label).join('＋') || '單價'}單價）`;
+            document.getElementById('kpi-price-effect').innerHTML = diffSpan(effect, nt);
+            if (!costHistoryChart?.canvas) return;
+            const total = months.map((_, i) => mats.reduce((t, m) => t + m.vals[i], 0));
+            const pct = vals => vals.map(v => +((v / vals[0] - 1) * 100).toFixed(2));
+            const sets = [...mats, ...(mats.length > 1 ? [{ key: 'total', label: '合計', color: '#e5e7eb', vals: total }] : [])];
+            costHistoryChart.data.labels = months;
+            costHistoryChart.data.datasets = sets.map(m => ({
+                label: m.label, data: pct(m.vals), amounts: m.vals,
+                borderColor: m.color, backgroundColor: m.color, fill: false,
+                borderWidth: m.key === 'total' ? 3 : 2, borderDash: m.key === 'total' ? [6, 4] : [], pointRadius: 3, tension: 0.2,
+            }));
+            costHistoryChart.update();
+            document.getElementById('trend12-legend').innerHTML = sets.map(m =>
+                `<span class="flex items-center"><span class="w-3 h-1.5 rounded mr-1.5" style="background:${m.color}"></span>${m.label} ${diffSpan(pct(m.vals).at(-1), v => v.toFixed(1) + '%')}</span>`).join('');
+        }
+
+        function initCharts() {
+            [volumePieChart, versionTrendChart, costHistoryChart, stageChart].forEach(c => c && c.destroy());
+            stageChart = null;
+            Chart.defaults.color = '#9ca3af';
+            Chart.defaults.font.family = 'JetBrains Mono';
+
+            volumePieChart = new Chart(document.getElementById('volumePieChart'), {
+                type: 'doughnut',
+                data: { labels: [], datasets: [{ data: [], backgroundColor: [], borderColor: '#111827', borderWidth: 2 }] },
+                options: {
+                    responsive: true, maintainAspectRatio: false, cutout: '70%',
+                    plugins: { legend: { display: false }, tooltip: { callbacks: { label: c => ` ${c.label}: ${c.raw} m³` } } }
+                }
+            });
+
+            versionTrendChart = new Chart(document.getElementById('versionTrendChart'), {
+                type: 'bar',
+                data: {
+                    labels: data.versions.map(v => `${v.version} ${v.note}`),
+                    datasets: [
+                        { label: '混凝土總體積 (m³)', data: data.versions.map(v => v.total_volume), backgroundColor: 'rgba(6, 182, 212, 0.6)', borderColor: '#06b6d4', borderWidth: 1, yAxisID: 'y', order: 1 },
+                        // order 較小的畫在上層，折線才不會被半透明長條蓋成綠色
+                        { label: '混凝土造價 (NT$)', data: data.versions.map(v => v.cost_at_current_price), type: 'line', borderColor: '#f59e0b', backgroundColor: '#f59e0b', borderWidth: 2, pointRadius: 4, yAxisID: 'y1', order: 0 }
+                    ]
+                },
+                options: {
+                    responsive: true, maintainAspectRatio: false,
+                    scales: {
+                        x: { grid: { color: '#1f2937' } },
+                        y: { position: 'left', grid: { color: '#1f2937' }, ticks: { color: '#06b6d4' } },
+                        y1: { position: 'right', grid: { drawOnChartArea: false }, ticks: { color: '#f59e0b', callback: v => (v / 10000).toLocaleString() } }
+                    },
+                    plugins: { legend: { display: false } }
+                }
+            });
+
+            costHistoryChart = new Chart(document.getElementById('costHistoryChart'), {
+                type: 'line',
+                data: {
+                    labels: [],
+                    datasets: []
+                },
+                options: {
+                    responsive: true, maintainAspectRatio: false,
+                    scales: {
+                        x: { grid: { color: '#1f2937' } },
+                        y: { grid: { color: '#1f2937' }, ticks: { callback: v => (v > 0 ? '+' : '') + v.toFixed(1) + '%' } }
+                    },
+                    interaction: { mode: 'index', intersect: false },
+                    plugins: {
+                        legend: { display: false },
+                        tooltip: { callbacks: { label: c => ` ${c.dataset.label}: ${c.raw > 0 ? '+' : ''}${c.raw.toFixed(2)}%（${nt(c.dataset.amounts[c.dataIndex])}）` } }
+                    }
+                }
+            });
+            renderPriceTrend();
+        }
+
+        function renderVersionButtons() {
+            const box = document.getElementById('version-buttons');
+            box.innerHTML = data.versions.map((v, i) =>
+                `<button onclick="showVersion(${i})" id="btn-v${i}" class="text-xs px-2.5 py-1 rounded font-mono transition">${v.version}</button>`
+            ).join('')
+                // 自建專案可以刪掉目前選的版本（至少留一版）
+                + (currentProject && isMember() && currentProject.versions.length > 1
+                    ? `<button onclick="deleteVersion(shownVersion)" id="btn-del-version" class="text-xs px-2 py-1 rounded text-slate-500 hover:text-rose-400 transition border-l border-dark-border ml-1" title="刪除目前選的版本"><i class="fa-solid fa-trash-can"></i></button>`
+                    : '');
+        }
+
+        async function deleteVersion(i) {
+            if (!currentProject || i == null) return;
+            const pid = currentProject.id, pv = currentProject.versions[i];
+            if (!pv || currentProject.versions.length < 2) return;
+            const label = 'V' + (i + 1);
+            if (!confirm(`確定要刪除「${currentProject.name}」的 ${label}（${pv.file}）嗎？後面的版本會往前補號，每台電腦都會看到（GitHub 的歷史紀錄裡還找得回來）。`)) return;
+            try {
+                await commitProjects(list => {
+                    const p = list.find(x => x.id === pid);
+                    if (!p) throw new Error('這個專案已經被刪除了');
+                    // 用檔名＋日期＋總體積確認是同一版，避免別台電腦剛好改過造成刪錯
+                    const k = p.versions.findIndex((x, j) => j === i && x.file === pv.file && x.date === pv.date && x.total_volume === pv.total_volume);
+                    if (k < 0) throw new Error('版本已經變動，請重新整理後再試');
+                    if (p.versions.length < 2) throw new Error('至少要留一個版本');
+                    p.versions.splice(k, 1);
+                    p.updated_at = today();
+                    return list;
+                }, `專案「${currentProject.name}」刪除 ${label}：${pv.file}`);
+            } catch (e) { return alert('刪除失敗：' + e.message); }
+            currentProject = findProject(pid);
+            applyProject(currentProject, await loadCalcConfig());
+            rerender();
+            document.getElementById('upload-desc').innerText =
+                `放入這個專案新版本的體積檔，會存成 V${currentProject.versions.length + 1}（存到 GitHub，每台電腦都看得到）。`;
+        }
+
+
+        // 總成本卡片：混凝土＋鋼筋，再加上「計算成果與分區」算出的模板、磚（只有目前模型有）
+        let shownVersion = null, zoneExtra = null;
+        function renderCostKpi() {
+            const i = shownVersion;
+            if (i == null || !data?.versions?.[i]) return;
+            const v = data.versions[i], prev = data.versions[i - 1];
+            const isLatest = i === data.versions.length - 1;
+            const rebar = isLatest ? data.rebar : null;
+            const extra = isLatest && zoneExtra ? zoneExtra : {};
+            const parts = [['混凝土', extra.concrete ?? v.cost_at_current_price]];
+            const rebarCost = extra.rebarCost ?? rebar?.cost;
+            if (rebar && rebarCost) parts.push(['鋼筋', rebarCost]);
+            if (extra.formwork) parts.push(['模板', extra.formwork]);
+            if (extra.brick) parts.push(['磚', extra.brick]);
+            if (extra.greening) parts.push(['綠化', extra.greening]);
+            if (extra.solar) parts.push(['太陽能', extra.solar]);
+            document.getElementById('kpi-cost-label').innerText = `動態總估算成本（${parts.map(p => p[0]).join('＋')}）`;
+            document.getElementById('kpi-cost').innerText = nt(parts.reduce((t, p) => t + p[1], 0));
+            const costParts = parts.length > 1
+                ? parts.map(p => `${p[0]} ${nt(p[1])}`).join(' ＋ ')
+                : (data.rebar && !isLatest ? '未含鋼筋、模板（舊模型無類型資料）' : '');
+            // 版本比較只比混凝土，V1 沒有鋼筋，不能拿含鋼筋的總額去比
+            const costDiff = prev
+                ? `混凝土較 ${prev.version} 變動 ${diffSpan(v.cost_at_current_price - prev.cost_at_current_price, nt)}`
+                : (data.versions.length === 1 ? `目前版本 ${v.version}${v.note ? '・' + v.note : ''}` : '基準版本');
+            document.getElementById('kpi-cost-diff').innerHTML = costParts ? `${costParts}<br>${costDiff}` : costDiff;
+            renderCarbon(v, ORDER.filter(k => v.elements[k]));
+        }
+
+        function showVersion(i) {
+            const v = data.versions[i];
+            const prev = data.versions[i - 1];
+            const p = data.prices;
+
+            data.versions.forEach((_, k) => {
+                document.getElementById(`btn-v${k}`).className = k === i
+                    ? 'text-xs px-2.5 py-1 rounded font-mono bg-cyan-600 text-white font-medium transition'
+                    : 'text-xs px-2.5 py-1 rounded font-mono text-slate-400 hover:text-white transition';
+            });
+
+            document.getElementById('active-version-badge').innerText = `${v.version} - ${v.note}`;
+            const badge = document.getElementById('active-version-badge');
+            const canRename = currentProject && isMember();
+            badge.title = canRename ? '點一下改版本名稱' : '';
+            badge.style.cursor = canRename ? 'pointer' : '';
+            badge.onclick = canRename ? () => renameVersion(i) : null;
+            const src = sourceOf(v.model_name);
+            // 卡片大字顯示專案名稱；「體積來源」列出明細表／Takeoff 檔名
+            document.getElementById('active-source').innerText = v.model_name ? `${src}：${v.model_name}` : src;
+            document.getElementById('active-source').title = v.model_name || '';
+            document.getElementById('table-source').innerText = src;
+            document.getElementById('pie-source').innerText = src.replace(' 匯出', '');
+            document.getElementById('active-filename').innerText = (currentProject || BUILTIN).name;
+            document.getElementById('active-date').innerText = v.detected_at;
+            document.getElementById('active-author').innerText = v.author || '';
+            document.getElementById('active-author-dot').style.display = v.author ? '' : 'none';
+            document.getElementById('table-version').innerText = v.version;
+
+            document.getElementById('kpi-volume').innerText = v.total_volume.toLocaleString('en-US', { minimumFractionDigits: 2 });
+            // 鋼筋只有目前模型有（舊版本的體積檔沒有類型資料）
+            shownVersion = i;
+            renderCostKpi();
+            document.getElementById('kpi-volume-diff').innerHTML = prev
+                ? `${diffSpan(v.total_volume - prev.total_volume, n => n.toFixed(1) + ' m³')} 較 ${prev.version} 增減`
+                : (data.versions.length === 1 ? `目前版本 ${v.version}${v.note ? '・' + v.note : ''}` : '基準版本');
+
+            const keys = ORDER.filter(k => v.elements[k]);
+            document.getElementById('kpi-elements').innerText = v.element_count;
+            document.getElementById('kpi-elements-detail').innerText = keys.map(k => `${SHORT_NAMES[k]}: ${v.elements[k].count}`).join(' | ');
+
+            volumePieChart.data.labels = keys.map(k => ELEMENT_NAMES[k]);
+            volumePieChart.data.datasets[0].data = keys.map(k => v.elements[k].volume);
+            volumePieChart.data.datasets[0].backgroundColor = keys.map(k => COLORS[k]);
+            volumePieChart.update();
+
+            document.getElementById('pie-legend').innerHTML = keys.map(k => `
+                <div class="flex items-center space-x-2">
+                    <span class="w-3 h-3 rounded-full" style="background:${COLORS[k]}"></span>
+                    <span class="text-slate-400">${ELEMENT_NAMES[k].split(' (')[1].replace(')', '')}:</span>
+                    <strong class="text-slate-200">${(v.elements[k].volume / v.total_volume * 100).toFixed(1)}%</strong>
+                </div>`).join('');
+
+            const tbody = document.getElementById('quantities-table-body');
+            let sum = 0;
+            tbody.innerHTML = keys.map(k => {
+                const el = v.elements[k];
+                const price = priceFor(el, p);
+                const subtotal = el.volume * price;
+                sum += subtotal;
+                return `<tr class="hover:bg-dark-hover transition">
+                    <td class="p-2.5 font-medium text-white">${ELEMENT_NAMES[k]}</td>
+                    <td class="p-2.5 text-slate-400">${el.spec}</td>
+                    <td class="p-2.5 text-right text-cyan-400">${el.volume.toFixed(2)}</td>
+                    <td class="p-2.5 text-right">${nt(price)}</td>
+                    <td class="p-2.5 text-right text-emerald-400 font-semibold">${nt(subtotal)}</td>
+                </tr>`;
+            }).join('');
+            document.getElementById('table-total-sum').innerText = `混凝土合計: ${nt(sum)}`;
+
+            renderCarbon(v, keys);
+        }
+
+
+        // 各版本碳排：混凝土每版都有；鋼筋要有類型資料（選手大樓只有目前模型有）
+        function renderCarbonVersions() {
+            const box = document.getElementById('carbon-versions');
+            const vs = data.versions || [];
+            if (!data.carbon_factors || vs.length < 2) { box.classList.add('hidden'); return; }
+            box.classList.remove('hidden');
+            const latest = vs[vs.length - 1];
+            const rows = vs.map(v => {
+                const rebar = v.rebar_tco2e ?? (v === latest ? data.rebar?.carbon?.tco2e : null) ?? null;
+                return { v, concrete: v.carbon_tco2e || 0, rebar, total: (v.carbon_tco2e || 0) + (rebar || 0) };
+            });
+            const t1 = n => n.toLocaleString('en-US', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+            let partial = false;
+            document.getElementById('carbon-versions-body').innerHTML = rows.map((r, i) => {
+                const p = rows[i - 1];
+                let diff = '--';
+                if (p) {
+                    // 兩版都有鋼筋才比合計，否則只比混凝土，避免把「多算了鋼筋」當成碳排增加
+                    const both = r.rebar != null && p.rebar != null;
+                    const d = both ? r.total - p.total : r.concrete - p.concrete;
+                    if (!both && (r.rebar != null || p.rebar != null)) partial = true;
+                    const cls = d > 0 ? 'text-rose-400' : d < 0 ? 'text-emerald-400' : 'text-slate-400';
+                    diff = `<span class="${cls}">${signed(Math.round(d * 10) / 10, t1)}${both ? '' : '*'}</span>`;
+                }
+                return `<tr class="hover:bg-dark-hover transition">
+                    <td class="p-2.5 text-white">${esc(r.v.version)} <span class="text-slate-500">${esc(r.v.note || '')}</span></td>
+                    <td class="p-2.5 text-right text-cyan-400">${r.v.total_volume.toLocaleString('en-US')}</td>
+                    <td class="p-2.5 text-right">${t1(r.concrete)}</td>
+                    <td class="p-2.5 text-right">${r.rebar != null ? t1(r.rebar) : '<span class="text-slate-500">無類型資料</span>'}</td>
+                    <td class="p-2.5 text-right text-emerald-400 font-semibold">${t1(r.total)}</td>
+                    <td class="p-2.5 text-right">${diff}</td>
+                    <td class="p-2.5 text-right">${Math.round(r.total * 1000 / (r.v.total_volume || 1))}</td>
+                </tr>`;
+            }).join('');
+            document.getElementById('carbon-versions-note').innerText = '各版本都用同一組係數計算，方便比較設計變更造成的碳排差異。'
+                + (partial ? '「*」表示兩版之中有一版沒有鋼筋資料，只比較混凝土。' : '');
+
+            if (carbonVersionChart) carbonVersionChart.destroy();
+            const surface = getComputedStyle(document.getElementById('carbon-section')).backgroundColor || '#111827';
+            const bar = { borderRadius: 4, borderSkipped: false, borderWidth: 2, borderColor: surface, maxBarThickness: 56 };
+            carbonVersionChart = new Chart(document.getElementById('carbonVersionChart'), {
+                type: 'bar',
+                data: {
+                    labels: rows.map(r => r.v.version),
+                    datasets: [
+                        { label: '混凝土', data: rows.map(r => r.concrete), backgroundColor: '#10b981', ...bar },
+                        { label: '鋼筋', data: rows.map(r => r.rebar ?? 0), backgroundColor: '#f97316', ...bar },
+                    ],
+                },
+                options: {
+                    responsive: true, maintainAspectRatio: false,
+                    plugins: {
+                        legend: { display: false },
+                        tooltip: { mode: 'index', intersect: false, callbacks: {
+                            label: c => `${c.dataset.label}：${c.dataset.label === '鋼筋' && rows[c.dataIndex].rebar == null ? '無類型資料' : t1(c.parsed.y) + ' t'}`,
+                            footer: items => `合計：${t1(rows[items[0].dataIndex].total)} t`,
+                        } },
+                    },
+                    scales: {
+                        x: { stacked: true, grid: { display: false }, ticks: { color: '#94a3b8' } },
+                        y: { stacked: true, beginAtZero: true, grid: { color: '#1f2937' }, ticks: { color: '#94a3b8' } },
+                    },
+                },
+            });
+        }
+
+        function renderCarbon(v, keys) {
+            const factors = data.carbon_factors;
+            if (!factors) return;  // 舊版 data.json 沒有碳排資料
+            document.getElementById('carbon-section').classList.remove('hidden');
+            const factorFor = el => factors[el.grade] ?? factors['280'];
+            const t1 = n => n.toLocaleString('en-US', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+
+            // 鋼筋、模板、磚只有目前模型有（V1 沒有類型資料）；模板、磚來自「計算成果與分區」，跟著勾選
+            const isLatest = v === data.versions[data.versions.length - 1];
+            const rc = isLatest ? data.rebar?.carbon : null;
+            const ex = isLatest && zoneExtra ? zoneExtra : {};
+            const parts = [['混凝土', v.carbon_tco2e]];
+            if (rc) parts.push(['鋼筋', rc.tco2e]);
+            if (ex.fwC) parts.push(['模板', ex.fwC]);
+            if (ex.brickC) parts.push(['磚', ex.brickC]);
+            const total = parts.reduce((t, p) => t + p[1], 0);
+            const names = parts.map(p => p[0]).join('＋');
+
+            document.getElementById('carbon-version').innerText = v.version;
+            document.getElementById('carbon-title').innerText = names;
+            document.getElementById('carbon-total-label').innerText = parts.length > 1 ? `蘊含碳總量（${names}）` : '混凝土蘊含碳總量';
+            document.getElementById('carbon-total').innerText = t1(total);
+            document.getElementById('carbon-equiv').innerText = parts.length > 1
+                ? parts.map(p => `${p[0]} ${t1(p[1])}（${(p[1] / total * 100).toFixed(0)}%）`).join('＋ ')
+                : `平均每 m³ 混凝土 ${Math.round(v.carbon_tco2e * 1000 / v.total_volume)} kgCO₂e`;
+            const fwF = zoneRates?.formwork?.carbon, brF = zoneRates?.brick?.carbon;
+            const extraRows = (ex.fwC ? `<tr class="hover:bg-dark-hover transition">
+                    <td class="p-2.5 font-medium text-white">模板</td>
+                    <td class="p-2.5 text-right text-sky-400">${Math.round(ex.fwM2).toLocaleString('en-US')} m²</td>
+                    <td class="hidden sm:table-cell p-2.5 text-right">${fwF.per_m2} /m²</td>
+                    <td class="p-2.5 text-right text-emerald-400 font-semibold">${t1(ex.fwC)}</td>
+                </tr>` : '') + (ex.brickC ? `<tr class="hover:bg-dark-hover transition">
+                    <td class="p-2.5 font-medium text-white">磚牆（紅磚＋砂漿）</td>
+                    <td class="p-2.5 text-right text-rose-400">${Math.round(ex.brickPcs).toLocaleString('en-US')} 塊</td>
+                    <td class="hidden sm:table-cell p-2.5 text-right">${brF.per_piece} /塊</td>
+                    <td class="p-2.5 text-right text-emerald-400 font-semibold">${t1(ex.brickC)}</td>
+                </tr>` : '');
+            const sumRow = parts.length > 1 ? `<tr class="border-t border-dark-border">
+                    <td class="p-2.5 font-semibold text-white">合計</td><td></td><td class="hidden sm:table-cell "></td>
+                    <td class="p-2.5 text-right text-emerald-300 font-bold">${t1(total)}</td>
+                </tr>` : '';
+            const rebarRow = rc ? `<tr class="hover:bg-dark-hover transition">
+                    <td class="p-2.5 font-medium text-white">鋼筋（含損耗）</td>
+                    <td class="p-2.5 text-right text-orange-400">${t1(data.rebar.gross_weight_t)} t</td>
+                    <td class="hidden sm:table-cell p-2.5 text-right">${rc.factor} /kg</td>
+                    <td class="p-2.5 text-right text-emerald-400 font-semibold">${t1(rc.tco2e)}</td>
+                </tr>` : '';
+            document.getElementById('carbon-table-body').innerHTML = keys.map(k => {
+                const el = v.elements[k];
+                const f = factorFor(el).factor;
+                return `<tr class="hover:bg-dark-hover transition">
+                    <td class="p-2.5 font-medium text-white">${ELEMENT_NAMES[k].split(' (')[1].replace(')', '')}（${el.grade} kgf）</td>
+                    <td class="p-2.5 text-right text-cyan-400">${el.volume.toFixed(2)} m³</td>
+                    <td class="hidden sm:table-cell p-2.5 text-right">${f} /m³</td>
+                    <td class="p-2.5 text-right text-emerald-400 font-semibold">${(el.volume * f / 1000).toFixed(1)}</td>
+                </tr>`;
+            }).join('') + rebarRow + extraRows + sumRow;
+
+            document.getElementById('carbon-scope').innerText = rc
+                ? `鋼筋以含 ${Math.round(data.rebar.loss_rate * 100)}% 損耗搭接的採購量計算。`
+                    + (ex.fwC || ex.brickC ? `模板、磚的數量來自「計算成果與分區」。${[ex.fwC && fwF.note, ex.brickC && brF.note].filter(Boolean).join('；')}。` : '')
+                    + '尚未含施工機具與運輸。'
+                : (data.rebar ? '此版本沒有鋼筋資料（舊模型無類型資料），只算混凝土。' : '目前只算混凝土材料，尚未含鋼筋、模板與施工機具的碳排。');
+
+            const used = [...new Set(keys.map(k => v.elements[k].grade))].map(g => {
+                const f = factors[g] ?? factors['280'];
+                return f.psi ? `${factors[g] ? g : '280'} kgf（${f.psi} psi）${f.factor}` : `${factors[g] ? g : '280'} kgf ${f.factor}（${f.source}，${f.year} 年公告）`;
+            });
+            const lebr = Object.values(factors).some(f => f.psi);
+            document.getElementById('carbon-note').innerText =
+                (lebr ? `${Object.values(factors)[0].source}，A1～A4（原料開採、運輸、生產、成品運輸）；預拌混凝土 ${used.join('；')} kgCO₂e/m³`
+                      : `環境部「碳足跡排放係數」開放資料，預拌混凝土 ${used.join('；')}`)
+                + (rc ? (lebr ? `；${rc.name} ${rc.factor} kgCO₂e/kg` : `；${rc.name} ${rc.factor} kgCO₂e/kg（${rc.source}，${rc.year} 年公告）`) : '');
+        }
+
+        function renderRebar() {
+            const r = data.rebar;
+            // 舊版 data.json、或上傳的檔案沒有類型欄時，沒有鋼筋資料
+            document.getElementById('rebar-section').classList.toggle('hidden', !r);
+            if (!r) return;
+            const t = n => n.toLocaleString('en-US', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+
+            // 鋼筋只算目前模型（舊版本的體積檔沒有類型資料）
+            document.getElementById('rebar-version').innerText = `目前模型 ${data.versions[data.versions.length - 1].version}`;
+            document.getElementById('rebar-gross').innerText = t(r.gross_weight_t);
+            document.getElementById('rebar-net').innerText =
+                `未含損耗 ${t(r.net_weight_t)} 公噸 + 損耗搭接 ${Math.round(r.loss_rate * 100)}%`;
+            document.getElementById('rebar-price').innerText = `${nt(r.price)} / T`;
+            document.getElementById('rebar-cost').innerText = nt(r.cost);
+
+
+
+            document.getElementById('rebar-table-body').innerHTML = r.rows.map(row => `<tr class="hover:bg-dark-hover transition">
+                    <td class="p-2.5 font-medium text-white">${ELEMENT_NAMES[row.category].split(' (')[1].replace(')', '')}</td>
+                    <td class="p-2.5 text-slate-400">${row.type || '--'}</td>
+                    <td class="p-2.5 text-right">${row.count}</td>
+                    <td class="p-2.5 text-right text-cyan-400">${row.volume.toFixed(2)}</td>
+                    <td class="p-2.5 text-right ${row.ratio ? '' : 'text-rose-400'}">${row.ratio ? row.ratio.toFixed(1) : '缺資料'}</td>
+                    <td class="p-2.5 text-right text-orange-400 font-semibold">${row.weight_t.toFixed(1)}</td>
+                </tr>`).join('');
+
+            document.getElementById('rebar-assumption').innerText = r.assumption;
+            document.getElementById('rebar-loss-note').innerText = r.loss_note;
+            document.getElementById('rebar-price-note').innerText = r.is_official
+                ? `${r.source}（${r.item}，${data.region} ${r.base_period} 調查 NT$ ${r.base_price.toLocaleString('en-US')} / T；指數 ${r.base_period}：${r.base_index} → ${r.price_month}：${r.latest_index}）${r.price_note ? '。' + r.price_note : ''}`
+                : r.source;
+        }
+
+        function renderChangelog() {
+            if (!data.changelog?.length) return;
+            const TYPE_COLORS = {
+                '新功能': 'bg-cyan-950 text-cyan-400 border-cyan-800',
+                '修正': 'bg-rose-950 text-rose-400 border-rose-800',
+                '資料': 'bg-amber-950 text-amber-400 border-amber-800'
+            };
+            // 更新日誌、Actions 卡、執行日誌只給組員（輸入過權杖）看；訪客看不到時旁邊的卡片撐滿
+            const member = hasSavedToken();
+            document.getElementById('changelog-section').classList.toggle('hidden', !member);
+            document.getElementById('actions-card').classList.toggle('hidden', !member);
+            document.getElementById('logs-card').classList.toggle('hidden', !member);
+            document.getElementById('detail-card').classList.toggle('lg:col-span-3', !member);
+            document.getElementById('model-card').classList.toggle('lg:col-span-3', !member);
+            document.getElementById('changelog-list').innerHTML = data.changelog.map(entry => `
+                <div class="flex flex-col sm:flex-row gap-1 sm:gap-4">
+                    <div class="sm:w-28 shrink-0 text-xs font-mono text-slate-400 pt-0.5">${entry.date}</div>
+                    <ul class="flex-1 space-y-1.5 text-xs text-slate-300">
+                        ${entry.items.map(it => `<li class="flex items-start gap-2">
+                            <span class="shrink-0 px-1.5 py-0.5 text-[10px] rounded border ${TYPE_COLORS[it.type] || 'bg-slate-800 text-slate-300 border-slate-700'}">${it.type}</span>
+                            <span class="pt-0.5">${it.text}</span>
+                        </li>`).join('')}
+                    </ul>
+                </div>`).join('<div class="border-t border-dark-border/60"></div>');
+        }
+
+        function renderLogs() {
+            document.getElementById('log-source').innerText = /#project=/.test(location.hash) ? '網頁依專案的明細表即時計算' : '由 scripts/build_data.py 實際輸出';
+            document.getElementById('terminal-logs').innerHTML = data.logs.map(l =>
+                `<div class="text-slate-400">[${l.time}] <span class="${TAG_COLORS[l.tag] || 'text-slate-300'}">${l.tag}</span> ${l.msg}</div>`
+            ).join('');
+        }
+
+        // ---------- 上傳體積檔預覽（規則跟 scripts/build_data.py 一樣，改一邊時另一邊也要改） ----------
+
+        const XLSX_URL = 'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';
+        const COLUMN_ALIASES = {
+            // 新版 Takeoff 有時匯出簡體欄位名稱，一併接受
+            category: ['計量類型', '算量類型', '類別', '構件類別', '计量类型', '算量类型', '类别', '构件类别', 'Takeoff type', 'Category', 'Classification'],
+            spec: ['材質', '結構材料', '規格', '材料', '材质', '规格', 'Material', 'Structural Material'],
+            volume: ['體積 (M3)', '體積', '體積(m3)', '體積 (m³)', '体积 (M3)', '体积', '体积(m3)', 'Volume (M3)', 'Volume'],
+            count: ['個數', '个数', '數量', '数量', 'Count', 'Quantity'],
+            item: ['行項名稱', '行項目名稱', '行项名称', '行项目名称', 'Item name'],
+            type: ['類型', '族群與類型', '类型', '族与类型', 'Type', 'Family and Type'],
+            level: ['樓層', '參考樓層', '基準樓層', '位置', '楼层', '标高', 'Level', 'Reference Level', 'Base Level'],
+            area: ['面積 (M2)', '面積', '面積(m2)', '面積 (m²)', '面积 (M2)', '面积', 'Area (M2)', 'Area'],
+            length: ['長度 (M)', '長度', '长度 (M)', '长度', 'Length (M)', 'Length'],
+        };
+        const VOLUME_ITEMS = ['體積', '体积', 'volume'];
+        const AREA_ITEMS = ['面積', '面积', 'area'];
+        // 順序有關係：「磚牆」要先判成磚，才不會被當成 RC 牆
+        const CATEGORY_KEYWORDS = {
+            solar: ['太陽能', '太阳能', '光電', '光电', 'solar', 'photovoltaic'],
+            greening: ['綠化', '绿化', '植栽', '景觀', '景观', 'planting', 'landscape'],
+            bricks: ['磚', '砖', 'brick', 'masonry'],
+            floors: ['樓板', '楼板', '板', 'floor', 'slab'],
+            columns: ['柱', 'column'],
+            beams: ['梁', '樑', '構架', '构架', 'framing', 'beam'],
+            walls: ['牆', '墙', 'wall'],
+        };
+        // Takeoff「Inventory」摘要頁：名稱欄是「樓板 - 體積」這種行項，數量欄是體積
+        const SUMMARY_ALIASES = {
+            name: ['名稱', '名称', 'Name'],
+            quantity: ['數量', '数量', 'Quantity'],
+            count: ['實例', '实例', 'Instances', 'Count'],
+            unit: ['單位', '单位', 'Unit'],
+        };
+        let uploaded = null;  // 最近一次上傳的明細，給「下載 quantities.csv」用
+
+        const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+        const r2 = n => Math.round(n * 100) / 100;
+        // 只取第一個數字：「863.44 m³」「1,234.5」都可以，不會把 m3 的 3 接進去
+        const toNumber = v => parseFloat((String(v ?? '').replace(/,/g, '').match(/-?\d+(\.\d+)?/) || [])[0]) || 0;
+        const pick = (row, field) => {
+            for (const name of COLUMN_ALIASES[field]) if (row[name] !== undefined && row[name] !== '') return row[name];
+            return null;
+        };
+        const classify = text => {
+            text = String(text || '').toLowerCase();
+            return Object.keys(CATEGORY_KEYWORDS).find(k => CATEGORY_KEYWORDS[k].some(w => text.includes(w))) || null;
+        };
+        const parseGrade = text => (String(text || '').match(/(\d{3})\s*kgf/) || [])[1] || null;
+        const normalizeType = text => String(text || '').replace(/\s+/g, '').toUpperCase().replace(/×/g, 'X').replace(/CM$/, 'cm');
+
+        function loadScript(src) {
+            return new Promise((resolve, reject) => {
+                const s = document.createElement('script');
+                s.src = src; s.onload = resolve; s.onerror = () => reject(new Error('Excel 讀取元件下載失敗，請確認有連上網路'));
+                document.head.appendChild(s);
+            });
+        }
+
+        // 回傳每一頁的原始列（陣列），逐構件明細頁排最前面
+        function hasSavedToken() { try { return !!localStorage.getItem('bim-gh-token'); } catch { return false; } }
+
+        async function readSheets(file) {
+            if (!window.XLSX) await loadScript(XLSX_URL);
+            const buf = await file.arrayBuffer();
+            let wb;
+            if (/\.csv$/i.test(file.name)) {
+                // Revit 匯出的 CSV 可能是 UTF-8 或 Big5
+                let text;
+                try { text = new TextDecoder('utf-8', { fatal: true }).decode(buf); }
+                catch { text = new TextDecoder('big5').decode(buf); }
+                wb = XLSX.read(text.replace(/^﻿/, ''), { type: 'string', raw: true });
+            } else {
+                wb = XLSX.read(buf, { type: 'array' });
+            }
+            // Takeoff 匯出檔第一頁是摘要，逐構件明細在「詳細資料 - …」（簡體版「详细信息 - …」）那一頁
+            const isDetail = n => /^(詳細資料|詳細資訊|详细信息|详细资料|Details)/i.test(n);
+            const names = [...wb.SheetNames.filter(isDetail), ...wb.SheetNames.filter(n => !isDetail(n))];
+            return names.map(name => ({
+                name,
+                rows: XLSX.utils.sheet_to_json(wb.Sheets[name], { header: 1, defval: '', raw: true })
+                    .map(r => r.map(c => String(c ?? '').trim()))
+                    .filter(r => r.some(c => c)),
+            })).filter(sh => sh.rows.length >= 2);
+        }
+
+        // 標題列不一定在第一列（Revit 明細表上面還有一列表名），取前 15 列裡認得最多欄位名稱的那列
+        function detectHeader(rows) {
+            const known = new Set(Object.values(COLUMN_ALIASES).flat().concat(Object.values(SUMMARY_ALIASES).flat()));
+            let best = 0, bestHits = -1;
+            rows.slice(0, 15).forEach((r, i) => {
+                // 認得的欄位名稱優先；都不認得時取填最滿的那列（表名那列通常只有一格）
+                const hits = r.filter(c => known.has(c)).length * 100 + r.filter(Boolean).length;
+                if (hits > bestHits) { best = i; bestHits = hits; }
+            });
+            return best;
+        }
+
+        function sheetToTable(rows, headerIdx) {
+            const header = rows[headerIdx] || [];
+            return rows.slice(headerIdx + 1).map(r => Object.fromEntries(header.map((h, i) => [h, r[i] ?? ''])));
+        }
+
+        // 摘要頁轉成一般明細格式：「樓板 - 體積」那列的數量就是樓板體積
+        function summaryToTable(table) {
+            const get = (row, f) => { for (const n of SUMMARY_ALIASES[f]) if (row[n] !== undefined && row[n] !== '') return row[n]; return null; };
+            const out = [];
+            for (const row of table) {
+                const m = String(get(row, 'name') || '').match(/^(.+?)\s*[-－–]\s*(體積|体积|volume)\s*$/i);
+                if (!m) continue;
+                const unit = String(get(row, 'unit') || '').toLowerCase();
+                if (unit && !/m3|m³|立方/.test(unit)) continue;
+                out.push({ '計量類型': m[1], '體積 (M3)': String(get(row, 'quantity') ?? '0'), '個數': String(get(row, 'count') ?? '0') });
+            }
+            return out;
+        }
+
+        function parseQuantities(table, grades) {
+            const elements = {}, types = {}, lines = {};
+            for (const row of table) {
+                const item = pick(row, 'item');
+                if (item && !VOLUME_ITEMS.includes(item.trim().toLowerCase())) continue;
+                const category = pick(row, 'category');
+                const key = classify(category);
+                if (!key) continue;
+                const spec = pick(row, 'spec') || '';
+                const grade = parseGrade(spec) || String(grades[key] ?? '280');
+                const volume = toNumber(pick(row, 'volume'));
+                const count = Math.trunc(toNumber(pick(row, 'count') ?? '1'));
+                const area = toNumber(pick(row, 'area')), length = toNumber(pick(row, 'length'));
+                const type = normalizeType(pick(row, 'type'));
+                const level = pick(row, 'level') || '';
+                // 下載用：同一類別、樓層、類型合併成一列，格式跟 Revit 明細表一樣
+                const line = lines[[category, level, type].join('|')] ??= { category, level, type, spec, count: 0, volume: 0, area: 0, length: 0 };
+                line.count += count;
+                line.volume += volume;
+                line.area += area;
+                line.length += length;
+                if (key === 'bricks' || key === 'greening' || key === 'solar') continue;   // 磚牆、綠化只算面積，太陽能算片數，不算混凝土
+                const el = elements[key] ??= { volume: 0, count: 0, grade, spec: esc(spec) || `${grade} kgf/cm² 預拌混凝土` };
+                el.volume += volume;
+                el.count += count;
+                const t = types[key + '|' + type] ??= { key, type, volume: 0, count: 0 };
+                t.volume += volume;
+                t.count += count;
+            }
+            if (!Object.keys(elements).length && !Object.keys(lines).length) {
+                throw new Error('找不到樓板、柱、梁或牆的體積。請確認第一列有「計量類型」和「體積 (M3)」這類欄位名稱。');
+            }
+            Object.values(elements).forEach(el => el.volume = r2(el.volume));
+            return { elements, types: Object.values(types), lines: Object.values(lines) };
+        }
+
+        // ---------- 參數映射：每個專案匯出的欄位、類型名稱不同，先對照成網站認得的格式再計算 ----------
+        // 對照結果（mapping）存在專案裡，下次同專案上傳自動套用：
+        //   columns: 網站欄位 → 檔案欄位名稱；fixed: 沒有類別欄時整份檔案的構件類別
+        //   categories: 檔案的類別值 → floors/columns/beams/walls/skip
+        //   types: 「類別|原始類型」→ rebar.json 的類型；空字串表示用 ratios 自填的鋼筋比
+        //   ratios: 自填鋼筋比 { beams: { 'B1-60X90': 150 } }
+        const MAP_FIELDS = [
+            { key: 'category', label: '構件類別', hint: '例如 樓板、結構柱、結構樑' },
+            { key: 'volume', label: '體積 (m³)', required: true },
+            { key: 'type', label: '類型', hint: '用來對照鋼筋比' },
+            { key: 'count', label: '個數' },
+            { key: 'level', label: '樓層／區域' },
+            { key: 'spec', label: '材質／強度', hint: '例如 280 kgf/cm²' },
+            { key: 'item', label: '行項名稱', hint: 'Takeoff 才有' },
+            { key: 'area', label: '面積 (m²)', hint: '模板、磚牆用' },
+            { key: 'length', label: '長度 (m)', hint: '模板用' },
+        ];
+        const CANON_CATEGORY = { floors: '樓板', columns: '結構柱', beams: '結構樑', walls: '牆', bricks: '磚牆', greening: '綠化', solar: '太陽能' };
+        const KEY_LABEL = { floors: '樓板', columns: '柱', beams: '梁', walls: 'RC 牆', bricks: '磚牆', greening: '綠化', solar: '太陽能', skip: '不計算' };
+        const MAPPING_LOCAL_KEY = 'bim-mapping-builtin';
+
+        const emptyMapping = () => ({ sheet: 0, header: 0, columns: {}, fixed: '', categories: {}, types: {}, ratios: {} });
+        const ratiosWith = (calc, m) => {
+            const out = {};
+            for (const k of new Set([...Object.keys(calc.rebar_ratios || {}), ...Object.keys(m?.ratios || {})]))
+                out[k] = { ...(calc.rebar_ratios?.[k] || {}), ...(m?.ratios?.[k] || {}) };
+            return out;
+        };
+        const calcWith = (calc, m) => ({ ...calc, rebar_ratios: ratiosWith(calc, m) });
+
+        // 從類型名稱讀尺寸：B1-450x750、RC梁 45×75、C1(75X75)、S1 150mm、樓板 15cm
+        function parseDims(key, raw) {
+            const text = String(raw || '').replace(/×|＊|\*/g, 'x');
+            const toCm = (nums, unitText) => {
+                const mm = /mm|公釐|毫米/i.test(unitText) || (!/cm|公分/i.test(unitText) && Math.min(...nums) >= 100);
+                const m = !mm && Math.max(...nums) < 5;   // 0.45x0.75 (公尺)
+                return nums.map(n => Math.round(mm ? n / 10 : m ? n * 100 : n));
+            };
+            if (key === 'beams' || key === 'columns') {
+                const mt = text.match(/(\d+(?:\.\d+)?)\s*x\s*(\d+(?:\.\d+)?)\s*(mm|cm|公分|公釐)?/i);
+                if (!mt) return null;
+                const [w, h] = toCm([+mt[1], +mt[2]], mt[3] || text);
+                return { label: `${w}X${h}`, dims: [w, h] };
+            }
+            if (key === 'floors' || key === 'walls') {
+                const all = [...text.matchAll(/(\d+(?:\.\d+)?)\s*(mm|cm|公分|公釐)?/gi)];
+                if (!all.length) return null;
+                const mt = all.find(x => x[2]) || all.reduce((a, b) => (+b[1] > +a[1] ? b : a));
+                const [t] = toCm([+mt[1]], mt[2] || '');
+                return { label: `${t}cm`, dims: [t] };
+            }
+            return null;
+        }
+
+        // 自填鋼筋比用的類型名稱：讀得出尺寸就用尺寸（B9 600x900 → 60X90），同尺寸的其他類型也會對到
+        const customKey = (key, raw) => parseDims(key, raw)?.label || normalizeType(raw);
+
+        // 自動對照類型：完全一樣 → 從尺寸讀出來的 → 最接近的尺寸（要人確認）
+        function autoType(key, raw, ratios) {
+            const table = ratios[key] || {};
+            const norm = normalizeType(raw);
+            if (!raw) return { to: '', status: 'empty' };
+            if (table[norm] != null) return { to: norm, status: 'exact' };
+            const d = parseDims(key, raw);
+            if (d && table[d.label] != null) return { to: d.label, status: 'parsed' };
+            if (d) {
+                let best = null, bestDist = Infinity;
+                for (const k of Object.keys(table)) {
+                    const kd = parseDims(key, k);
+                    if (!kd || kd.dims.length !== d.dims.length) continue;
+                    const dist = kd.dims.reduce((s, v, i) => s + Math.abs(v - d.dims[i]), 0);
+                    if (dist < bestDist) { best = k; bestDist = dist; }
+                }
+                if (best) return { to: best, status: 'near', label: d.label };
+            }
+            return { to: '', status: 'none', label: d?.label };
+        }
+
+        // 猜欄位：先用別名清單，再用沿用的對照（欄位名稱還在才用）
+        function guessMapping(sheets, fileName, saved) {
+            // 有明細頁就用明細頁；每頁都算一次，取認得最多欄位的那頁
+            let best = null;
+            sheets.forEach((sh, si) => {
+                const header = detectHeader(sh.rows);
+                const names = sh.rows[header];
+                const columns = {};
+                for (const f of MAP_FIELDS) {
+                    const keep = saved?.columns?.[f.key];
+                    columns[f.key] = keep && names.includes(keep) ? keep : (COLUMN_ALIASES[f.key].find(a => names.includes(a)) || '');
+                }
+                const score = Object.values(columns).filter(Boolean).length + (columns.volume ? 5 : 0);
+                if (!best || score > best.score) best = { score, sheet: si, header, columns };
+            });
+            const m = { ...emptyMapping(), ...(saved || {}), sheet: best.sheet, header: best.header, columns: best.columns };
+            m.categories = { ...(saved?.categories || {}) };
+            m.types = { ...(saved?.types || {}) };
+            m.ratios = JSON.parse(JSON.stringify(saved?.ratios || {}));
+            if (!m.columns.category) {
+                // 沒有類別欄（例如 Revit「結構梁明細表」）：從表名、工作表名、檔名判斷
+                const sh = sheets[best.sheet];
+                const above = sh.rows.slice(0, best.header).flat().join(' ');
+                m.fixed = classify(above) || classify(sh.name) || classify(fileName) || saved?.fixed || '';
+            } else m.fixed = '';
+            return m;
+        }
+
+        // 照對照表把檔案轉成網站的標準欄位，並列出類別、類型的對照狀態
+        function evaluateMapping(sheets, m, calc) {
+            const sh = sheets[m.sheet];
+            const header = sh.rows[m.header] || [];
+            const col = f => (m.columns[f] ? header.indexOf(m.columns[f]) : -1);
+            const idx = Object.fromEntries(MAP_FIELDS.map(f => [f.key, col(f.key)]));
+            const ratios = ratiosWith(calc, m);
+            const cats = {}, types = {}, rows = [];
+            const body = sh.rows.slice(m.header + 1);
+            const getter = r => f => (idx[f] >= 0 ? r[idx[f]] ?? '' : '');
+            const qtyIdx = header.findIndex(h => ['數量', '数量', 'Quantity'].includes(h));
+            const itemKind = r => {
+                const item = idx.item >= 0 ? String(getter(r)('item')).trim().toLowerCase() : '';
+                return !item || VOLUME_ITEMS.includes(item) ? 'volume' : AREA_ITEMS.includes(item) ? 'area' : 'other';
+            };
+            // Takeoff 每個構件有「體積」「面積」兩列。體積列本身有面積欄時用體積列的，
+            // 否則（舊版匯出、或磚牆這種只有面積的）才用面積列，避免重複
+            const volRowArea = {};
+            for (const r of body) if (itemKind(r) === 'volume') {
+                const c = getter(r)('category');
+                volRowArea[c] = (volRowArea[c] || 0) + toNumber(getter(r)('area'));
+            }
+            for (const r of body) {
+                const get = getter(r);
+                const kind = itemKind(r);
+                if (kind === 'other') continue;
+                const rawCatRaw = get('category');
+                if (kind === 'area' && volRowArea[rawCatRaw] > 0) continue;
+                const volume = kind === 'volume' ? toNumber(get('volume')) : 0;
+                const area = kind === 'area' ? (toNumber(get('area')) || toNumber(qtyIdx >= 0 ? r[qtyIdx] : 0))
+                    : (volRowArea[rawCatRaw] > 0 || idx.item < 0 ? toNumber(get('area')) : 0);
+                const length = kind === 'volume' ? toNumber(get('length')) : 0;
+                const rawCat = idx.category >= 0 ? get('category') : '';
+                const key = idx.category >= 0 ? (m.categories[rawCat] || classify(rawCat) || 'skip') : (m.fixed || 'skip');
+                if (idx.category >= 0) {
+                    const c = cats[rawCat] ??= { raw: rawCat, key, auto: !m.categories[rawCat], volume: 0 };
+                    c.volume += volume;
+                }
+                if (key === 'skip') continue;
+                const rawType = get('type');
+                const tk = key + '|' + rawType;
+                const t = types[tk] ??= { id: tk, key, raw: rawType, volume: 0, ...autoType(key, rawType, ratios) };
+                t.volume += volume;
+                rows.push({ key, rawType, level: get('level'), spec: get('spec'), count: kind === 'area' && volRowArea[rawCatRaw] === undefined ? (idx.count >= 0 ? get('count') : '1') : kind === 'area' ? '0' : (idx.count >= 0 ? get('count') : '1'), volume, area, length });
+            }
+            // 類型對照結果：手動指定的優先
+            for (const t of Object.values(types)) {
+                const manual = m.types[t.id];
+                if (manual === undefined) continue;
+                t.status = 'manual';
+                t.to = manual || customKey(t.key, t.raw);
+            }
+            const typeList = Object.values(types);
+            const hasRatios = k => Object.keys(ratios[k] || {}).length > 0;
+            const flagged = typeList.filter(t => hasRatios(t.key) && (t.status === 'near' || t.status === 'none'));
+            let error = '';
+            if (idx.volume < 0) error = '請指定哪一欄是體積';
+            else if (idx.category < 0 && !m.fixed) error = '沒有構件類別欄，請選這份檔案是哪一類構件';
+            else if (!rows.length) error = '照目前的對照找不到任何樓板、柱、梁或牆';
+            const table = rows.map(x => {
+                const t = types[x.key + '|' + x.rawType];
+                const to = t.status === 'empty' ? '' : (t.status === 'near' || t.status === 'none') ? normalizeType(x.rawType) : t.to;
+                return { '計量類型': CANON_CATEGORY[x.key], '樓層': x.level, '類型': to, '材質': x.spec, '個數': String(x.count), '體積 (M3)': String(x.volume),
+                         '面積 (M2)': String(x.area || ''), '長度 (M)': String(x.length || '') };
+            });
+            return { header, cats: Object.values(cats), typeList, flagged, error, table, ratios };
+        }
+
+        // 對照畫面：對不到的標黃色，讓人選；按確定才計算
+        function openMappingDialog(sheets, m, calc, fileName) {
+            return new Promise((resolve, reject) => {
+                const box = document.getElementById('mapping-dialog');
+                const body = document.getElementById('mapping-body');
+                const okBtn = document.getElementById('mapping-ok');
+                document.getElementById('mapping-file').innerText = fileName;
+                const opt = (v, label, sel) => `<option value="${esc(v)}"${sel ? ' selected' : ''}>${esc(label)}</option>`;
+                const sel = 'bg-dark-bg border border-dark-border rounded px-2 py-1 text-xs text-white max-w-full';
+                const vol = n => r2(n).toLocaleString('en-US');
+                const STATUS = {
+                    exact: ['text-emerald-400', '名稱相同'], parsed: ['text-emerald-400', '從尺寸讀出'], manual: ['text-cyan-400', '已指定'],
+                    near: ['text-amber-300', '最接近的尺寸，請確認'], none: ['text-amber-300', '對不到，請選或自填'], empty: ['text-slate-500', '沒有類型'],
+                };
+
+                const render = () => {
+                    const ev = evaluateMapping(sheets, m, calc);
+                    const headers = ev.header.filter(Boolean);
+                    let html = '';
+                    if (sheets.length > 1) {
+                        html += `<div class="flex items-center gap-2"><span class="text-slate-400 w-24 shrink-0">工作表</span><select data-k="sheet" class="${sel}">${sheets.map((s, i) => opt(i, s.name, i === m.sheet)).join('')}</select></div>`;
+                    }
+                    html += `<div class="flex items-center gap-2"><span class="text-slate-400 w-24 shrink-0">標題在第幾列</span><select data-k="header" class="${sel}">${sheets[m.sheet].rows.slice(0, 15).map((r, i) => opt(i, `第 ${i + 1} 列：${r.filter(Boolean).slice(0, 4).join('、')}`, i === m.header)).join('')}</select></div>`;
+
+                    html += `<h4 class="text-white font-semibold mt-4 mb-2">1. 欄位對照</h4><div class="grid sm:grid-cols-2 gap-2">`;
+                    for (const f of MAP_FIELDS) {
+                        const v = m.columns[f.key] || '';
+                        const warn = f.required && !v;
+                        html += `<label class="flex items-center gap-2 ${warn ? 'bg-amber-950/50 rounded px-1' : ''}"><span class="w-24 shrink-0 ${warn ? 'text-amber-300' : 'text-slate-300'}">${f.label}${f.required ? ' *' : ''}</span>
+                            <select data-col="${f.key}" class="${sel} flex-1">${opt('', '（沒有這欄）', !v)}${headers.map(h => opt(h, h, h === v)).join('')}</select></label>`;
+                    }
+                    html += `</div>`;
+                    if (!m.columns.category) {
+                        const warn = !m.fixed;
+                        html += `<label class="flex items-center gap-2 mt-2 ${warn ? 'bg-amber-950/50 rounded px-1' : ''}"><span class="w-24 shrink-0 ${warn ? 'text-amber-300' : 'text-slate-300'}">整份都是</span>
+                            <select data-k="fixed" class="${sel}">${opt('', '請選擇', !m.fixed)}${['floors', 'columns', 'beams', 'walls', 'bricks', 'greening', 'solar'].map(k => opt(k, KEY_LABEL[k], k === m.fixed)).join('')}</select>
+                            <span class="text-slate-500">檔案沒有類別欄，例如 Revit 的單一構件明細表</span></label>`;
+                    }
+
+                    if (ev.cats.length) {
+                        html += `<h4 class="text-white font-semibold mt-4 mb-2">2. 類別對照</h4><div class="grid sm:grid-cols-2 gap-2">`;
+                        for (const c of ev.cats) {
+                            const warn = c.key === 'skip' && c.auto && c.volume > 0;
+                            html += `<label class="flex items-center gap-2 ${warn ? 'bg-amber-950/50 rounded px-1' : ''}"><span class="flex-1 truncate ${warn ? 'text-amber-300' : 'text-slate-300'}" title="${esc(c.raw)}">${esc(c.raw || '（空白）')} <span class="text-slate-500">${vol(c.volume)} m³</span></span>
+                                <select data-cat="${esc(c.raw)}" class="${sel}">${Object.keys(KEY_LABEL).map(k => opt(k, KEY_LABEL[k], k === c.key)).join('')}</select></label>`;
+                        }
+                        html += `</div>`;
+                    }
+
+                    const typed = ev.typeList.filter(t => t.status !== 'empty');
+                    if (typed.length) {
+                        html += `<h4 class="text-white font-semibold mt-4 mb-1">3. 類型對照（鋼筋比）</h4>
+                            <p class="text-slate-500 mb-2">網站先從類型名稱讀出尺寸，對到 rebar.json 裡的鋼筋比。對不到的可以選最接近的類型，或選「自填」輸入 kg/m³（填 0 表示不算鋼筋）。</p>
+                            <div class="overflow-x-auto"><table class="w-full text-left"><thead class="text-slate-500"><tr><th class="p-1.5">類別</th><th class="p-1.5">檔案裡的類型</th><th class="p-1.5 text-right">體積 m³</th><th class="p-1.5">對照到</th><th class="p-1.5">狀態</th></tr></thead><tbody class="divide-y divide-dark-border">`;
+                        for (const t of typed) {
+                            const table = ev.ratios[t.key] || {};
+                            const keys = Object.keys(table);
+                            const warn = keys.length && (t.status === 'near' || t.status === 'none');
+                            const custom = t.status === 'manual' && m.types[t.id] === '';
+                            const norm = customKey(t.key, t.raw);
+                            const [cls, text] = STATUS[t.status];
+                            let cell;
+                            if (!keys.length) cell = `<span class="text-slate-500">${t.key === 'bricks' ? '磚牆依面積計' : t.key === 'greening' ? '綠化依面積計' : t.key === 'solar' ? '太陽能依片數計' : '此類別目前不算鋼筋'}</span>`;
+                            else {
+                                const current = custom ? '#custom' : (t.status === 'none' ? '' : t.to);
+                                cell = `<select data-type="${esc(t.id)}" class="${sel}">${t.status === 'none' ? opt('', '請選擇', true) : ''}`
+                                    + keys.filter(k => !(m.ratios[t.key] && k in m.ratios[t.key])).map(k => opt(k, `${k}（${table[k]} kg/m³）`, !custom && k === current)).join('')
+                                    + opt('#custom', '自填鋼筋比…', custom) + `</select>`
+                                    + (custom ? ` <input data-ratio="${esc(t.id)}" type="number" min="0" step="0.1" value="${m.ratios[t.key]?.[norm] ?? ''}" class="${sel} w-20"> kg/m³` : '');
+                            }
+                            html += `<tr class="${warn ? 'bg-amber-950/40' : ''}"><td class="p-1.5 text-slate-300">${KEY_LABEL[t.key]}</td><td class="p-1.5 text-white">${esc(t.raw)}${t.label && t.label !== t.to ? ` <span class="text-slate-500">→ ${t.label}</span>` : ''}</td>
+                                <td class="p-1.5 text-right text-cyan-400">${vol(t.volume)}</td><td class="p-1.5">${cell}</td><td class="p-1.5 ${cls}">${text}</td></tr>`;
+                        }
+                        html += `</tbody></table></div>`;
+                    }
+
+                    const total = ev.table.reduce((s, x) => s + toNumber(x['體積 (M3)']), 0);
+                    document.getElementById('mapping-status').innerHTML = ev.error
+                        ? `<span class="text-amber-300"><i class="fa-solid fa-triangle-exclamation mr-1"></i>${ev.error}</span>`
+                        : `<span class="text-emerald-300">可以計算：${ev.table.length} 列，總體積 ${vol(total)} m³` + (ev.flagged.length ? `；還有 ${ev.flagged.length} 個類型待確認（不確認的話以最接近的類型計，對不到的鋼筋以 0 計）` : '') + '</span>';
+                    okBtn.disabled = !!ev.error;
+                    okBtn.classList.toggle('opacity-50', !!ev.error);
+                    body.innerHTML = html;
+                };
+
+                body.onchange = e => {
+                    const el = e.target, d = el.dataset;
+                    if (d.k === 'sheet') { Object.assign(m, guessMapping([sheets[+el.value]], fileName, m)); m.sheet = +el.value; }
+                    else if (d.k === 'header') m.header = +el.value;
+                    else if (d.k === 'fixed') m.fixed = el.value;
+                    else if (d.col) m.columns[d.col] = el.value;
+                    else if (d.cat !== undefined) m.categories[d.cat] = el.value;
+                    else if (d.type) {
+                        const [key, ...rest] = d.type.split('|');
+                        const norm = customKey(key, rest.join('|'));
+                        if (m.ratios[key]) delete m.ratios[key][norm];
+                        if (el.value === '#custom') { m.types[d.type] = ''; (m.ratios[key] ??= {})[norm] = 0; }
+                        else m.types[d.type] = el.value;
+                    } else if (d.ratio) {
+                        const [key, ...rest] = d.ratio.split('|');
+                        (m.ratios[key] ??= {})[customKey(key, rest.join('|'))] = Math.max(0, toNumber(el.value));
+                    }
+                    render();
+                };
+                const close = () => { box.classList.add('hidden'); box.classList.remove('flex'); body.onchange = null; };
+                okBtn.onclick = () => {
+                    const ev = evaluateMapping(sheets, m, calc);
+                    if (ev.error) return;
+                    // 「最接近」的類型沒改就照建議存起來，下次不用再問
+                    for (const t of ev.flagged) if (t.status === 'near') m.types[t.id] = t.to;
+                    close();
+                    resolve(m);
+                };
+                document.getElementById('mapping-cancel').onclick = () => { close(); reject(new Error('已取消欄位對照')); };
+                render();
+                box.classList.remove('hidden');
+                box.classList.add('flex');
+            });
+        }
+
+        const savedMapping = () => {
+            if (currentProject) return currentProject.mapping || null;
+            try { return JSON.parse(localStorage.getItem(MAPPING_LOCAL_KEY) || 'null'); } catch { return null; }
+        };
+
+        // Takeoff 算量包可能同時含好幾個模型（例如新舊版結構檔），有兩個以上時讓使用者勾選要算哪些
+        const DOC_COLUMNS = ['文档', '文檔', '文件', 'Document', 'Model'];
+        const UPDATED_COLUMNS = ['Item Updated At', '更新時間', '更新时间'];
+        function pickDocuments(file, docs) {
+            return new Promise((resolve, reject) => {
+                const box = document.createElement('div');
+                box.className = 'fixed inset-0 z-[60] bg-black/70 flex items-center justify-center p-4';
+                const newest = docs.reduce((a, b) => (b.updated > a.updated ? b : a)).name;
+                box.innerHTML = `<div class="bg-dark-card border border-dark-border rounded-xl w-full max-w-xl text-xs">
+                    <div class="p-4 border-b border-dark-border">
+                        <h3 class="text-sm font-semibold text-white"><i class="fa-solid fa-layer-group mr-2 text-cyan-400"></i>選擇要計算的模型</h3>
+                        <p class="text-slate-400 mt-1"><span class="text-slate-200">${esc(file.name)}</span> 裡有 ${docs.length} 個模型，請勾選這次要算的（預設勾最近更新的那個）。</p>
+                    </div>
+                    <div class="p-4 space-y-2">${docs.map((d, i) => `
+                        <label class="flex items-center gap-3 p-2 rounded-lg border border-dark-border hover:border-cyan-700 cursor-pointer">
+                            <input type="checkbox" data-i="${i}" ${d.name === newest ? 'checked' : ''} class="accent-cyan-500">
+                            <span class="flex-1 text-slate-200 break-all">${esc(d.name || '（未標示模型）')}</span>
+                            <span class="text-slate-400 whitespace-nowrap">${d.count.toLocaleString('en-US')} 個構件${d.updated ? '・更新 ' + esc(d.updated.slice(0, 10)) : ''}</span>
+                        </label>`).join('')}
+                    </div>
+                    <div class="p-4 border-t border-dark-border flex gap-2 justify-end">
+                        <button data-act="cancel" class="bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 px-3 py-1.5 rounded-lg transition">取消</button>
+                        <button data-act="ok" class="bg-gradient-to-r from-emerald-600 to-cyan-600 text-white px-4 py-1.5 rounded-lg transition">確定</button>
+                    </div></div>`;
+                box.onclick = e => {
+                    const act = e.target.closest('button')?.dataset.act;
+                    if (!act) return;
+                    if (act === 'cancel') { box.remove(); return reject(new Error('已取消選擇模型')); }
+                    const chosen = new Set([...box.querySelectorAll('input:checked')].map(c => docs[+c.dataset.i].name));
+                    if (!chosen.size) return;
+                    box.remove();
+                    resolve(chosen);
+                };
+                document.body.appendChild(box);
+            });
+        }
+
+        async function filterDocuments(file, sheets) {
+            const detail = sheets[0];
+            const h = detectHeader(detail.rows), header = detail.rows[h] || [];
+            const di = header.findIndex(c => DOC_COLUMNS.includes(c));
+            if (di < 0) return sheets;
+            const ui = header.findIndex(c => UPDATED_COLUMNS.includes(c));
+            const docs = {};
+            for (const r of detail.rows.slice(h + 1)) {
+                const d = docs[r[di]] ??= { name: r[di], count: 0, updated: '' };
+                d.count++;
+                const u = ui < 0 ? '' : /^\d{5}(\.\d+)?$/.test(r[ui]) ? new Date(Math.round((+r[ui] - 25569) * 864e5)).toISOString() : String(r[ui]);   // Excel 日期序號轉成 ISO
+                if (u > d.updated) d.updated = u;
+            }
+            const list = Object.values(docs);
+            if (list.length < 2) return sheets;
+            const chosen = await pickDocuments(file, list);
+            // 摘要頁是所有模型的合計，篩選後只留明細頁
+            return [{ ...detail, rows: [...detail.rows.slice(0, h + 1), ...detail.rows.slice(h + 1).filter(r => chosen.has(r[di]))] }];
+        }
+
+        // 讀檔 → 對照 → 標準欄位。自動對照有問題（或 force）時跳出對照畫面
+        async function mapQuantityFile(file, calc, { saved = savedMapping(), force = false } = {}) {
+            let sheets = await readSheets(file);
+            if (!sheets.length) throw new Error('檔案裡沒有資料列');
+            sheets = await filterDocuments(file, sheets);
+            const m = guessMapping(sheets, file.name, saved);
+            const ev = evaluateMapping(sheets, m, calc);
+            if (!force && ev.error) {
+                // Takeoff「Inventory」摘要頁：沒有類型，直接用舊規則
+                for (const sh of sheets) {
+                    try {
+                        const t = summaryToTable(sheetToTable(sh.rows, detectHeader(sh.rows)));
+                        if (t.length) { parseQuantities(t, calc.grades || {}); return { table: t, mapping: saved }; }
+                    } catch {}
+                }
+            }
+            const mapping = force || ev.error || ev.flagged.length ? await openMappingDialog(sheets, m, calc, file.name) : m;
+            return { table: evaluateMapping(sheets, mapping, calc).table, mapping };
+        }
+
+        async function loadCalcConfig() {
+            // build_data.py 會把計算需要的設定放在 data.json 的 calc；舊的 data.json 沒有時，直接讀 data/ 裡的原始檔
+            if (data.calc) return data.calc;
+            const get = async p => (await fetch(p, { cache: 'no-store' })).json();
+            const [cache, info, rebar] = await Promise.all([get('data/price_cache.json'), get('data/model_info.json'), get('data/rebar.json')]);
+            return { base_period: cache.base_period, base_prices: cache.base_prices, index: cache.index,
+                     grades: info.grades || {}, rebar_ratios: rebar.ratios || {}, extra_index: cache.extra_index || {} };
+        }
+
+        function pricesFor(month, calc) {
+            const base = calc.index[calc.base_period];
+            const ratio = base && calc.index[month] ? calc.index[month] / base : 1;
+            return Object.fromEntries(Object.entries(calc.base_prices).map(([g, p]) => [g, Math.round(p * ratio)]));
+        }
+
+        const costOf = (elements, prices) => Object.values(elements).reduce((s, el) => s + el.volume * priceFor(el, prices), 0);
+        const carbonOf = elements => Object.values(elements).reduce(
+            (s, el) => s + el.volume * (data.carbon_factors[el.grade] ?? data.carbon_factors['280']).factor, 0) / 1000;
+
+        let lastUploadFile = null;   // 給「調整欄位對照」重開用
+
+        async function handleUpload(file, { force = false } = {}) {
+            const errBox = document.getElementById('upload-error');
+            errBox.classList.add('hidden');
+            document.getElementById('upload-hint').innerText = `讀取中：${file.name}…`;
+            try {
+                const { elements, types, lines, calc, saved, mapping } = await readQuantityFile(file, { force });
+                lastUploadFile = file;
+                if (currentProject) {
+                    // 自建專案：存成新版本
+                    const pid = currentProject.id;
+                    document.getElementById('upload-hint').innerText = '存到 GitHub 中…';
+                    await commitProjects(list => {
+                        const p = list.find(x => x.id === pid);
+                        if (!p) throw new Error('這個專案已經被刪除了');
+                        // 調整同一個檔案的對照時，取代最後一版，不另外加版本
+                        if (force && p.versions.length && p.versions[p.versions.length - 1].file === saved.file) p.versions.pop();
+                        p.versions.push(saved);
+                        if (mapping) p.mapping = mapping;
+                        p.updated_at = today();
+                        return list;
+                    }, `專案「${currentProject.name}」${force ? '調整對照' : '新增 V' + (currentProject.versions.length + 1)}：${file.name}`);
+                    currentProject = findProject(pid);
+                    applyProject(currentProject, calc);
+                    const v = data.versions[data.versions.length - 1];
+                    const pv = data.versions[data.versions.length - 2];
+                    document.getElementById('upload-summary').innerHTML =
+                        `<i class="fa-solid fa-circle-check mr-1"></i>已把 <strong>${esc(file.name)}</strong> 存成「${esc(currentProject.name)}」的 ${v.version}：總體積 ${v.total_volume.toLocaleString('en-US')} m³，`
+                        + `混凝土成本 ${nt(v.cost_at_current_price)}` + (pv ? `（較 ${pv.version} ${diffSpan(v.cost_at_current_price - pv.cost_at_current_price, nt)}）` : '')
+                        + (data.rebar ? `，混凝土＋鋼筋 ${nt(data.rebar.total_cost)}` : '，此檔沒有類型欄，不算鋼筋') + '。';
+                    document.getElementById('upload-result').classList.remove('hidden');
+                    document.getElementById('upload-desc').innerText =
+                        `放入這個專案新版本的體積檔，會存成 V${currentProject.versions.length + 1}（存到 GitHub，每台電腦都看得到）。`;
+                } else {
+                    if (mapping) { try { localStorage.setItem(MAPPING_LOCAL_KEY, JSON.stringify(mapping)); } catch {} }
+                    applyUpload(file, elements, types, calc);
+                    uploaded = { name: file.name, lines };
+                    zoneLines = lines; zoneCalc = calc;
+                }
+                rerender();
+                document.getElementById('upload-hint').innerText = `已載入：${file.name}（可再放入其他檔案）`;
+                document.getElementById('upload-remap').classList.remove('hidden');
+            } catch (e) {
+                errBox.innerText = '讀取失敗：' + e.message;
+                errBox.classList.remove('hidden');
+                document.getElementById('upload-hint').innerText = '把 .xlsx / .csv 拖到這裡，或點一下選擇檔案';
+            }
+        }
+
+        function makeVersion(elements, fields) {
+            const v = { author: '', ...fields, elements };
+            v.total_volume = r2(Object.values(elements).reduce((s, e) => s + e.volume, 0));
+            v.element_count = Object.values(elements).reduce((s, e) => s + e.count, 0);
+            v.cost_at_current_price = Math.round(costOf(elements, data.prices));
+            v.carbon_tco2e = Math.round(carbonOf(elements) * 10) / 10;
+            return v;
+        }
+
+        function costHistoryFor(elements, calc) {
+            const months = Object.keys(calc.index).sort().slice(-12);
+            return months.map(m => ({ month: m, cost: Math.round(costOf(elements, pricesFor(m, calc))) }));
+        }
+
+        // 鋼筋：要有「類型」欄才能對照鋼筋比；單價、損耗沿用網站正式資料
+        function rebarFor(types, concreteCost, calc, log) {
+            const base = data.rebar_official;
+            if (!base) return null;
+            if (!types.some(t => t.type)) {
+                log('WARN', '這個體積檔沒有「類型」欄，無法對照鋼筋比，只算混凝土');
+                return null;
+            }
+            const rows = types.map(t => {
+                let ratio = calc.rebar_ratios[t.key]?.[t.type];
+                if (ratio == null) {
+                    log('WARN', `rebar.json 沒有 ${t.key} ${t.type || '（無類型）'} 的鋼筋比，這列鋼筋以 0 計`);
+                    ratio = 0;
+                }
+                return { category: t.key, type: esc(t.type), count: t.count, volume: r2(t.volume), ratio, weight_t: r2(t.volume * ratio / 1000) };
+            });
+            const net = rows.reduce((s, r) => s + r.weight_t, 0);
+            const gross = net * (1 + base.loss_rate);
+            const cost = Math.round(gross * base.price);
+            log('REBAR', `鋼筋 ${net.toFixed(1)} t，含損耗 ${Math.round(base.loss_rate * 100)}% 為 ${gross.toFixed(1)} t，× ${nt(base.price)} / T = ${nt(cost)}`);
+            return {
+                ...base, rows, cost,
+                net_weight_t: Math.round(net * 10) / 10, gross_weight_t: Math.round(gross * 10) / 10,
+                concrete_cost: concreteCost, total_cost: concreteCost + cost,
+                carbon: base.carbon && { ...base.carbon, tco2e: Math.round(gross * base.carbon.factor * 10) / 10 },
+            };
+        }
+
+        function makeLogger() {
+            const time = new Date().toTimeString().slice(0, 8);
+            const logs = [];
+            return { logs, log: (tag, msg) => logs.push({ time, tag, msg: esc(msg) }) };
+        }
+
+        // 選手大樓（網站正式資料）裡上傳：只在瀏覽器預覽，不會存起來
+        function applyUpload(file, elements, types, calc) {
+            const { logs, log } = makeLogger();
+            data.rebar_official ??= data.rebar;
+
+            // 只保留網站上的正式版本，重複上傳時取代上一次的預覽
+            data.versions = data.versions.filter(v => !v.is_upload);
+            const official = data.versions[data.versions.length - 1];
+            const v = makeVersion(elements, {
+                version: '預覽', is_upload: true, model_name: file.name, note: '上傳檔案',
+                detected_at: new Date().toLocaleDateString('sv-SE'),
+            });
+            data.versions.push(v);
+            log('TAKEOFF', `讀取上傳檔 ${file.name}：${Object.keys(elements).length} 類構件，總體積 ${v.total_volume.toLocaleString('en-US', { minimumFractionDigits: 2 })} m³`);
+
+            data.cost_history = costHistoryFor(elements, calc);
+            data.rebar = rebarFor(types, v.cost_at_current_price, calc, log);
+            log('SUCCESS', `預覽 總體積 ${v.total_volume.toLocaleString('en-US')} m³，混凝土成本 ${nt(v.cost_at_current_price)}`
+                + (data.rebar ? `，混凝土＋鋼筋 ${nt(data.rebar.total_cost)}` : ''));
+            data.logs = [...(data.logs_official ??= data.logs), ...logs];
+
+            const diff = v.cost_at_current_price - official.cost_at_current_price;
+            document.getElementById('upload-summary').innerHTML =
+                `<i class="fa-solid fa-circle-check mr-1"></i>下方整頁已改成 <strong>${esc(file.name)}</strong> 的預覽：總體積 ${v.total_volume.toLocaleString('en-US')} m³，`
+                + `混凝土成本 ${nt(v.cost_at_current_price)}（較 ${official.version} ${diffSpan(diff, nt)}）`
+                + (data.rebar ? `，混凝土＋鋼筋 ${nt(data.rebar.total_cost)}` : '，此檔沒有類型欄，不算鋼筋')
+                + '。重新整理頁面就會回到網站資料。';
+            document.getElementById('upload-result').classList.remove('hidden');
+        }
+
+        // ---------- 專案（主畫面）：自己建立的專案存在瀏覽器 localStorage ----------
+
+        // 專案存在 repo 的 data/projects.json，所以每台電腦都看得到；寫入要用 GitHub 權杖
+        const PROJECTS_PATH = 'data/projects.json';
+        const PROJECTS_API = REPO_URL.replace('https://github.com/', 'https://api.github.com/repos/') + '/contents/' + PROJECTS_PATH;
+        const TOKEN_KEY = 'bim-gh-token';
+        const LEGACY_KEY = 'bim-projects-v1';   // 舊版存在瀏覽器裡的專案
+        const BUILTIN = { id: 'builtin', name: '選手大樓' };
+        let projects = [];           // 共用專案（從 GitHub 讀來的）
+        let projectsNote = '';
+        let projectSettings = {};    // 清單層級設定（例如「選手大樓」公開或私人）       // 讀取時的提醒（例如 GitHub 暫時連不到）
+        let currentProject = null;   // 目前開啟的自建專案（選手大樓時是 null）
+        let newProjectFile = null;   // 主畫面「建立新專案」選好的檔案
+
+        const getToken = () => { try { return localStorage.getItem(TOKEN_KEY) || ''; } catch { return ''; } };
+        const setToken = t => { try { t ? localStorage.setItem(TOKEN_KEY, t) : localStorage.removeItem(TOKEN_KEY); } catch {} };
+        const b64encode = text => { const bytes = new TextEncoder().encode(text); let bin = ''; bytes.forEach(c => bin += String.fromCharCode(c)); return btoa(bin); };
+        const b64decode = b64 => new TextDecoder().decode(Uint8Array.from(atob(b64.replace(/\s/g, '')), c => c.charCodeAt(0)));
+        const validProjects = list => (Array.isArray(list) ? list : []).filter(p => p && p.id && p.name && Array.isArray(p.versions));
+
+        // 直接讀 GitHub（最新的）；GitHub 連不到時退回網站上的檔案（可能慢 1 分鐘）
+        async function fetchProjects({ strict = false } = {}) {
+            const headers = { Accept: 'application/vnd.github+json' };
+            const token = getToken();
+            if (token) headers.Authorization = 'Bearer ' + token;
+            try {
+                const r = await fetch(`${PROJECTS_API}?ref=main&t=${Date.now()}`, { headers, cache: 'no-store' });
+                if (r.status === 404) return { list: [], sha: null };
+                if (r.status === 401 && token) { setToken(''); return fetchProjects({ strict }); }
+                if (!r.ok) throw new Error(`GitHub 回應 ${r.status}`);
+                const j = await r.json(), doc = JSON.parse(b64decode(j.content));
+                return { list: validProjects(doc.projects), settings: doc.settings || {}, sha: j.sha };
+            } catch (e) {
+                if (strict) throw new Error('連不到 GitHub：' + e.message);
+                try {
+                    const j = await (await fetch(PROJECTS_PATH, { cache: 'no-store' })).json();
+                    return { list: validProjects(j.projects), settings: j.settings || {}, sha: null, note: 'GitHub 暫時連不到，顯示的是網站上的版本，最新的修改可能還沒出現。' };
+                } catch { return { list: [], sha: null, note: '讀不到共用專案清單。' }; }
+            }
+        }
+
+        async function refreshProjects() {
+            const r = await fetchProjects();
+            projects = r.list;
+            projectSettings = r.settings || {};
+            projectsNote = r.note || '';
+        }
+
+        const findProject = id => projects.find(p => p.id === id);
+        // 公開／私人：沒有權杖的訪客（例如展場掃 QR code）只看得到公開專案；有權杖的組員全部看得到
+        const isMember = () => !!getToken();
+        const isPublic = p => p?.visibility === 'public';
+        const canSee = p => !!p && (isMember() || isPublic(p));
+        const builtinPublic = () => projectSettings.builtin_visibility !== 'private';
+        const builtinHidden = () => projectSettings.builtin_hidden === true;
+
+        // 改共用專案：每次都拿 GitHub 上最新的清單來改，別人同時改也不會互相蓋掉
+        async function commitProjects(mutate, message, mutateSettings = x => x) {
+            const token = await requireToken();
+            for (let attempt = 0; attempt < 3; attempt++) {
+                const { list, sha, settings } = await fetchProjects({ strict: true });
+                const next = mutate(structuredClone(list));
+                const nextSettings = mutateSettings(structuredClone(settings || {}));
+                const body = {
+                    message, branch: 'main',
+                    content: b64encode(JSON.stringify({ format: 'bim-concrete-cost-projects', ...(Object.keys(nextSettings).length ? { settings: nextSettings } : {}), projects: next }, null, 1) + '\n'),
+                };
+                if (sha) body.sha = sha;
+                const r = await fetch(PROJECTS_API, {
+                    method: 'PUT', body: JSON.stringify(body),
+                    headers: { Authorization: 'Bearer ' + token, Accept: 'application/vnd.github+json' },
+                });
+                if (r.ok) { projects = next; projectSettings = nextSettings; projectsNote = ''; return; }
+                if (r.status === 409 || r.status === 422) continue;   // 剛好有人同時改，重拿一次
+                if (r.status === 401) { setToken(''); throw new Error('GitHub 權杖無效或已過期，請重新輸入'); }
+                if (r.status === 403 || r.status === 404) throw new Error('這個權杖沒有寫入 repo 的權限（Contents 要選 Read and write）');
+                throw new Error(`GitHub 回應 ${r.status}`);
+            }
+            throw new Error('同時有其他人在改專案，請再試一次');
+        }
+
+        // 沒有權杖時跳出輸入框；驗證通過才存起來
+        function requireToken() {
+            const token = getToken();
+            if (token) return Promise.resolve(token);
+            const dlg = document.getElementById('token-dialog');
+            const input = document.getElementById('token-input');
+            const err = document.getElementById('token-error');
+            err.classList.add('hidden');
+            input.value = '';
+            dlg.classList.remove('hidden');
+            dlg.classList.add('flex');
+            input.focus();
+            return new Promise((resolve, reject) => {
+                const close = () => { dlg.classList.add('hidden'); dlg.classList.remove('flex'); ok.onclick = cancel.onclick = null; };
+                const ok = document.getElementById('token-save');
+                const cancel = document.getElementById('token-cancel');
+                cancel.onclick = () => { close(); reject(new Error('沒有輸入 GitHub 權杖，所以沒有存到共用專案')); };
+                ok.onclick = async () => {
+                    const t = input.value.trim();
+                    if (!t) return;
+                    ok.disabled = true;
+                    try {
+                        const r = await fetch(REPO_URL.replace('https://github.com/', 'https://api.github.com/repos/'),
+                            { headers: { Authorization: 'Bearer ' + t, Accept: 'application/vnd.github+json' } });
+                        if (!r.ok) throw new Error(r.status === 401 ? '權杖不正確或已過期' : '這個權杖看不到這個 repo，請確認 Repository access 有選到它');
+                        const j = await r.json();
+                        if (j.permissions && !j.permissions.push) throw new Error('這個帳號沒有這個 repo 的寫入權限');
+                        setToken(t);
+                        close();
+                        resolve(t);
+                    } catch (e) {
+                        err.innerText = e.message;
+                        err.classList.remove('hidden');
+                    } finally { ok.disabled = false; }
+                };
+            });
+        }
+
+        function legacyProjects() {
+            try { return validProjects(JSON.parse(localStorage.getItem(LEGACY_KEY) || '[]')); } catch { return []; }
+        }
+
+        const newId = () => 'p' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+        const today = () => new Date().toLocaleDateString('sv-SE');
+        // 體積來源：Revit 明細表（CSV、檔名有「明細表」）或 Forma Takeoff（Excel）
+        const sourceOf = name => /明細表|schedule/i.test(name || '') || (/\.csv/i.test(name || '') && !/takeoff|quantities/i.test(name || '')) ? 'Revit 明細表' : 'Forma Takeoff 匯出';
+
+        // 自建專案的版本名稱（存在 projects.json 的 version.name）
+        async function renameVersion(i) {
+            if (!currentProject) return;
+            const pid = currentProject.id, pv = currentProject.versions[i];
+            const name = prompt(`V${i + 1} 的版本名稱`, pv.name || shortName(pv.file));
+            if (name == null) return;
+            try {
+                await commitProjects(list => {
+                    const p = list.find(x => x.id === pid);
+                    const x = p?.versions[i];
+                    if (!x || x.file !== pv.file || x.date !== pv.date) throw new Error('版本已經變動，請重新整理後再試');
+                    if (name.trim()) x.name = name.trim(); else delete x.name;
+                    p.updated_at = today();
+                    return list;
+                }, `專案「${currentProject.name}」V${i + 1} 改名為「${name.trim() || shortName(pv.file)}」`);
+            } catch (e) { return alert('改名失敗：' + e.message); }
+            currentProject = findProject(pid);
+            applyProject(currentProject, await loadCalcConfig());
+            rerender();
+        }
+
+        const shortName = name => { const n = String(name).replace(/\.[^.]+$/, ''); return n.length > 14 ? n.slice(0, 13) + '…' : n; };
+
+        // 存起來的明細轉回表格，再用同一套規則算
+        const linesToTable = lines => lines.map(l => ({
+            '計量類型': l.category, '樓層': l.level, '類型': l.type, '材質': l.spec || '',
+            '個數': String(l.count), '體積 (M3)': String(l.volume), '面積 (M2)': String(l.area || ''), '長度 (M)': String(l.length || ''),
+        }));
+
+        // 一次放多個檔案（例如 Revit 的柱、梁、板明細表各一個）時合併成一個版本
+        const bundleFiles = list => {
+            list = [...list];
+            return list.length === 1 ? list[0] : { name: list.map(f => f.name).join('＋'), parts: list };
+        };
+
+        async function readQuantityFile(file, opts = {}) {
+            const base = await loadCalcConfig();
+            let table = [], mapping = opts.saved === undefined ? savedMapping() : opts.saved;
+            for (const part of file.parts || [file]) {
+                const r = await mapQuantityFile(part, calcWith(base, mapping), { ...opts, saved: mapping });
+                table = table.concat(r.table);
+                if (r.mapping) mapping = !mapping ? r.mapping : {
+                    ...r.mapping,
+                    categories: { ...mapping.categories, ...r.mapping.categories },
+                    types: { ...mapping.types, ...r.mapping.types },
+                    ratios: Object.fromEntries([...new Set([...Object.keys(mapping.ratios || {}), ...Object.keys(r.mapping.ratios || {})])]
+                        .map(k => [k, { ...(mapping.ratios?.[k] || {}), ...(r.mapping.ratios?.[k] || {}) }])),
+                };
+            }
+            const calc = calcWith(base, mapping);
+            const parsed = parseQuantities(table, calc.grades || {});
+            const total = r2(Object.values(parsed.elements).reduce((s, e) => s + e.volume, 0));
+            return { ...parsed, calc, mapping, saved: { file: file.name, date: today(), total_volume: total, lines: parsed.lines.map(l => ({ ...l, volume: r2(l.volume) })) } };
+        }
+
+        // 把自建專案的每個體積檔算成一個版本（V1、V2…），用網站最新單價
+        function applyProject(project, calc) {
+            calc = calcWith(calc, project.mapping);
+            const { logs, log } = makeLogger();
+            data.rebar_official ??= data.rebar;
+            let latestTypes = [];
+            data.versions = project.versions.map((pv, i) => {
+                const { elements, types } = parseQuantities(linesToTable(pv.lines), calc.grades || {});
+                latestTypes = types;
+                const v = makeVersion(elements, { version: 'V' + (i + 1), model_name: pv.file, note: pv.name || shortName(pv.file), detected_at: pv.date });
+                // 自建專案每版都有類型明細，所以每版都能算鋼筋碳排
+                const rb = data.rebar_official;
+                if (rb?.carbon && types.some(t => t.type)) {
+                    const net = types.reduce((s, t) => s + t.volume * (calc.rebar_ratios[t.key]?.[t.type] || 0) / 1000, 0);
+                    v.rebar_tco2e = Math.round(net * (1 + rb.loss_rate) * rb.carbon.factor * 10) / 10;
+                }
+                log('MODEL', `${v.version} ${pv.file}：${Object.keys(elements).length} 類構件，總體積 ${v.total_volume.toLocaleString('en-US', { minimumFractionDigits: 2 })} m³`);
+                return v;
+            });
+            const latest = data.versions[data.versions.length - 1];
+            log('PRICE', `單價：${data.region} ${data.price_month}，280 kgf ${nt(data.prices['280'])} / m³`);
+            data.cost_history = costHistoryFor(latest.elements, calc);
+            data.rebar = rebarFor(latestTypes, latest.cost_at_current_price, calc, log);
+            log('SUCCESS', `專案「${project.name}」${latest.version} 混凝土成本 ${nt(latest.cost_at_current_price)}`
+                + (data.rebar ? `，混凝土＋鋼筋 ${nt(data.rebar.total_cost)}` : ''));
+            data.logs = logs;
+            data.is_sample = false;
+            uploaded = { name: latest.model_name, lines: project.versions[project.versions.length - 1].lines };
+            zoneLines = uploaded.lines; zoneCalc = calc;
+        }
+
+        async function openProject(id) {
+            const isBuiltin = id === BUILTIN.id;
+            if (isBuiltin && (builtinHidden() || (!isMember() && !builtinPublic()))) return showHome();
+            currentProject = isBuiltin ? null : findProject(id);
+            if (!isBuiltin && !canSee(currentProject)) { currentProject = null; return showHome(); }
+            if (location.hash.slice(1) !== 'project=' + id) history.replaceState(null, '', '#project=' + id);
+
+            const name = isBuiltin ? BUILTIN.name : currentProject.name;
+            document.title = `${name} - BIM 營建成本與碳排估算系統`;
+            document.getElementById('project-current').innerText = name;
+            document.getElementById('project-switch').classList.remove('hidden');
+            document.getElementById('project-switch').classList.add('flex');
+            document.querySelectorAll('[data-official]').forEach(el => el.classList.toggle('hidden', !isBuiltin));
+            document.getElementById('upload-desc').innerText = isBuiltin
+                ? 'Forma Takeoff 匯出的 Excel，或 Revit 明細表 CSV。放進來就用最新單價重算整頁（只在你的瀏覽器裡預覽）。'
+                : `放入這個專案新版本的體積檔，會存成 V${currentProject.versions.length + 1}（存到 GitHub，每台電腦都看得到）。`;
+
+            document.getElementById('home').classList.add('hidden');
+            document.getElementById('dashboard').classList.remove('hidden');
+            // 上傳體積檔只給組員，避免訪客亂丟檔案
+            document.getElementById('upload-section').classList.toggle('hidden', !isMember());
+
+            if (isBuiltin) {
+                zoneCalc = await loadCalcConfig();
+                zoneLines = await loadBuiltinLines(zoneCalc);
+            } else {
+                try {
+                    applyProject(currentProject, await loadCalcConfig());
+                } catch (e) {
+                    const box = document.getElementById('load-error');
+                    box.classList.remove('hidden');
+                    box.innerText = '這個專案讀取失敗：' + e.message;
+                    return;
+                }
+            }
+            await renderDashboard();
+        }
+
+        function goHome() {
+            history.replaceState(null, '', location.pathname + location.search);
+            location.reload();
+        }
+
+        function showHome() {
+            document.title = 'BIM 營建成本與碳排估算系統';
+            document.getElementById('generated-at').innerText = data.generated_at;
+            document.getElementById('dashboard').classList.add('hidden');
+            document.getElementById('home').classList.remove('hidden');
+            renderProjectList();
+        }
+
+        function projectCard({ id, name, tag, detail, deletable, visibility }) {
+            return `<div class="group flex items-center gap-2 sm:gap-3 bg-dark-bg border border-dark-border hover:border-cyan-600 rounded-lg p-3 transition">
+                <button onclick="openProject('${id}')" class="flex-1 min-w-0 flex items-center gap-3 text-left">
+                    <span class="shrink-0 w-10 h-10 rounded-lg flex items-center justify-center ${id !== BUILTIN.id ? 'bg-emerald-950 text-emerald-400' : 'bg-cyan-950 text-cyan-400'}">
+                        <i class="fa-solid ${id !== BUILTIN.id ? 'fa-folder' : 'fa-building'}"></i>
+                    </span>
+                    <span class="min-w-0">
+                        <span class="flex items-center gap-2">
+                            <span class="font-semibold text-white truncate">${esc(name)}</span>
+                            <span class="hidden sm:inline shrink-0 px-1.5 py-0.5 text-[10px] rounded border ${id !== BUILTIN.id ? 'bg-emerald-950 text-emerald-400 border-emerald-800' : 'bg-cyan-950 text-cyan-400 border-cyan-800'}">${tag}</span>
+                        </span>
+                        <span class="block text-[11px] text-slate-400 truncate">${detail}</span>
+                    </span>
+                </button>
+                ${visibility ? `<button onclick="toggleVisibility('${id}')" class="shrink-0 px-2 py-1 text-[11px] rounded border transition ${visibility === 'public' ? 'text-emerald-400 border-emerald-800 hover:bg-emerald-950' : 'text-slate-400 border-slate-700 hover:bg-slate-800'}" title="${visibility === 'public' ? '公開：任何人都看得到，點一下改成私人' : '私人：只有組員看得到，點一下改成公開'}"><i class="fa-solid ${visibility === 'public' ? 'fa-earth-asia' : 'fa-lock'} sm:mr-1"></i><span class="hidden sm:inline">${visibility === 'public' ? '公開' : '私人'}</span></button>` : ''}
+                ${deletable ? `<button onclick="deleteProject('${id}')" class="shrink-0 text-slate-500 hover:text-rose-400 px-2 py-1 transition" title="刪除專案"><i class="fa-solid fa-trash-can"></i></button>` : ''}
+                <i class="fa-solid fa-chevron-right text-slate-600 group-hover:text-cyan-400 text-xs"></i>
+            </div>`;
+        }
+
+        function renderProjectList() {
+            const official = data.versions[data.versions.length - 1];
+            const member = isMember();
+            const cards = !builtinHidden() && (member || builtinPublic()) ? [projectCard({
+                id: BUILTIN.id, name: BUILTIN.name, tag: '網站正式資料', deletable: member, visibility: member ? (builtinPublic() ? 'public' : 'private') : null,
+                detail: `${data.versions.length} 個版本 · 最新 ${official.version} ${official.total_volume.toLocaleString('en-US')} m³ · 更新 ${esc(data.generated_at)}`,
+            })] : [];
+            for (const p of projects.filter(canSee)) {
+                const last = p.versions[p.versions.length - 1];
+                cards.push(projectCard({
+                    id: p.id, name: p.name, tag: '共用專案', deletable: member, visibility: member ? (isPublic(p) ? 'public' : 'private') : null,
+                    detail: last
+                        ? `${p.versions.length} 個版本 · 最新 ${esc(last.file)}${last.total_volume != null ? ` ${last.total_volume.toLocaleString('en-US')} m³` : ''} · ${esc(last.date)}`
+                        : '還沒有體積檔',
+                }));
+            }
+            document.getElementById('project-list').innerHTML = cards.join('') || '<p class="text-xs text-slate-500 p-3">目前沒有公開的專案。</p>';
+            const note = document.getElementById('projects-note');
+            note.innerText = projectsNote;
+            note.classList.toggle('hidden', !projectsNote);
+            const legacy = legacyProjects().filter(p => !findProject(p.id));
+            document.getElementById('legacy-box').classList.toggle('hidden', !legacy.length);
+            document.getElementById('legacy-count').innerText = legacy.length;
+            document.getElementById('token-forget').classList.toggle('hidden', !member);
+            document.getElementById('builtin-restore').classList.toggle('hidden', !member || !builtinHidden());
+            document.getElementById('member-login').classList.toggle('hidden', member);
+            document.getElementById('member-note').classList.toggle('hidden', !member);
+            document.getElementById('visitor-note').classList.toggle('hidden', member);
+            document.getElementById('new-project-form').classList.toggle('hidden', !member);
+            document.getElementById('project-tools').classList.toggle('hidden', !member);
+            document.getElementById('project-panel').classList.toggle('md:col-span-5', !member);
+            document.getElementById('project-panel').classList.toggle('md:col-span-3', member);
+        }
+
+        async function restoreBuiltin() {
+            try { await commitProjects(list => list, `還原「${BUILTIN.name}」`, st => { delete st.builtin_hidden; return st; }); }
+            catch (e) { alert('還原失敗：' + e.message); }
+            renderProjectList();
+        }
+
+        async function toggleVisibility(id) {
+            if (id === BUILTIN.id) {
+                const next = builtinPublic() ? 'private' : 'public';
+                try {
+                    await commitProjects(list => list, `「${BUILTIN.name}」改為${next === 'public' ? '公開' : '私人'}`, st => ({ ...st, builtin_visibility: next }));
+                } catch (e) { alert('切換失敗：' + e.message); }
+                return renderProjectList();
+            }
+            const p = findProject(id);
+            if (!p) return;
+            const next = isPublic(p) ? 'private' : 'public';
+            try {
+                await commitProjects(list => {
+                    const x = list.find(q => q.id === id);
+                    if (!x) throw new Error('這個專案已經被刪除了');
+                    x.visibility = next;
+                    return list;
+                }, `專案「${p.name}」改為${next === 'public' ? '公開' : '私人'}`);
+            } catch (e) { alert('切換失敗：' + e.message); }
+            renderProjectList();
+        }
+
+        async function deleteProject(id) {
+            if (id === BUILTIN.id) {
+                // 正式資料是 data.json（每週自動產生），不真的刪，只從清單移除；可以從下方「還原」找回
+                if (!confirm(`確定要從清單移除「${BUILTIN.name}」嗎？每台電腦都會看不到。它是網站的正式資料，不會真的刪掉，之後可以按下方「還原」找回來。`)) return;
+                try { await commitProjects(list => list, `移除「${BUILTIN.name}」`, st => ({ ...st, builtin_hidden: true })); }
+                catch (e) { alert('移除失敗：' + e.message); }
+                return renderProjectList();
+            }
+            const p = findProject(id);
+            if (!p || !confirm(`確定要刪除專案「${p.name}」嗎？每台電腦都會看不到（GitHub 的歷史紀錄裡還找得回來）。`)) return;
+            try {
+                await commitProjects(list => list.filter(x => x.id !== id), `刪除專案「${p.name}」`);
+            } catch (e) { alert('刪除失敗：' + e.message); }
+            renderProjectList();
+        }
+
+        // 舊版存在這台電腦瀏覽器裡的專案，搬到 GitHub 共用
+        async function migrateLegacy() {
+            const legacy = legacyProjects();
+            const btn = document.getElementById('legacy-upload');
+            btn.disabled = true;
+            try {
+                await commitProjects(list => {
+                    const ids = new Set(list.map(p => p.id));
+                    return [...list, ...legacy.filter(p => !ids.has(p.id))];
+                }, `從瀏覽器搬移 ${legacy.length} 個專案`);
+                try { localStorage.removeItem(LEGACY_KEY); } catch {}
+            } catch (e) { alert('搬移失敗：' + e.message); }
+            btn.disabled = false;
+            renderProjectList();
+        }
+
+        function setNewProjectFile(file) {
+            newProjectFile = file;
+            document.getElementById('new-project-file-hint').innerText = file ? `已選擇：${file.name}` : '把 .xlsx / .csv 拖到這裡，或點一下選擇檔案';
+        }
+
+        async function createProject(e) {
+            e.preventDefault();
+            const errBox = document.getElementById('new-project-error');
+            const btn = document.getElementById('new-project-submit');
+            const fail = msg => { errBox.innerText = msg; errBox.classList.remove('hidden'); };
+            errBox.classList.add('hidden');
+            const name = document.getElementById('new-project-name').value.trim();
+            if (!name) return fail('請輸入專案名稱');
+            if (name === BUILTIN.name || projects.some(p => p.name === name)) return fail(`已經有叫「${name}」的專案，請換個名稱`);
+            if (!newProjectFile) return fail('請放入體積檔（.xlsx 或 .csv）');
+            btn.disabled = true;
+            btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin mr-1"></i>讀取中…';
+            try {
+                const { saved, mapping } = await readQuantityFile(newProjectFile, { saved: null });
+                const project = { id: newId(), name, created_at: today(), updated_at: today(), versions: [saved], ...(mapping ? { mapping } : {}) };
+                btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin mr-1"></i>存到 GitHub 中…';
+                await commitProjects(list => {
+                    if (list.some(p => p.name === name)) throw new Error(`已經有叫「${name}」的專案，請換個名稱`);
+                    return [project, ...list];
+                }, `新增專案「${name}」：${newProjectFile.name}`);
+                await openProject(project.id);
+            } catch (err) {
+                fail('建立失敗：' + err.message);
+            } finally {
+                btn.disabled = false;
+                btn.innerHTML = '<i class="fa-solid fa-plus mr-1"></i>建立並開啟';
+            }
+        }
+
+        function exportProjects() {
+            if (!projects.length) return alert('還沒有自己建立的專案可以匯出');
+            const blob = new Blob([JSON.stringify({ format: 'bim-concrete-cost-projects', exported_at: today(), projects }, null, 1)], { type: 'application/json' });
+            const a = document.createElement('a');
+            a.href = URL.createObjectURL(blob);
+            a.download = `bim-projects-${today()}.json`;
+            a.click();
+            URL.revokeObjectURL(a.href);
+        }
+
+        async function importProjects(file) {
+            try {
+                const json = JSON.parse(await file.text());
+                const incoming = (json.projects || []).filter(p => p && p.id && p.name && Array.isArray(p.versions));
+                if (!incoming.length) throw new Error('檔案裡沒有專案');
+                const ids = new Set(incoming.map(p => p.id));
+                await commitProjects(list => [...incoming, ...list.filter(p => !ids.has(p.id))], `匯入 ${incoming.length} 個專案`);
+                renderProjectList();
+                alert(`已匯入 ${incoming.length} 個專案`);
+            } catch (err) {
+                alert('匯入失敗：' + err.message);
+            }
+        }
+
+        function setupHome() {
+            document.getElementById('new-project-form').addEventListener('submit', createProject);
+            const input = document.getElementById('new-project-file');
+            const drop = document.getElementById('new-project-drop');
+            input.addEventListener('change', () => { if (input.files.length) setNewProjectFile(bundleFiles(input.files)); input.value = ''; });
+            drop.addEventListener('dragover', e => { e.preventDefault(); drop.classList.add('border-emerald-500'); });
+            drop.addEventListener('dragleave', () => drop.classList.remove('border-emerald-500'));
+            drop.addEventListener('drop', e => {
+                e.preventDefault();
+                drop.classList.remove('border-emerald-500');
+                if (e.dataTransfer.files.length) setNewProjectFile(bundleFiles(e.dataTransfer.files));
+            });
+            document.getElementById('projects-export').addEventListener('click', exportProjects);
+            document.getElementById('legacy-upload').addEventListener('click', migrateLegacy);
+            document.getElementById('token-forget').addEventListener('click', () => { setToken(''); renderProjectList(); });
+            document.getElementById('member-login').addEventListener('click', async () => {
+                try { await requireToken(); await refreshProjects(); } catch {}
+                renderProjectList();
+            });
+            document.getElementById('token-input').addEventListener('keydown', e => { if (e.key === 'Enter') document.getElementById('token-save').click(); });
+            const imp = document.getElementById('projects-import');
+            imp.addEventListener('change', () => { if (imp.files[0]) importProjects(imp.files[0]); imp.value = ''; });
+        }
+
+        function rerender() {
+            renderHeader();
+            initCharts();
+            renderTrend();
+            renderVersionButtons();
+            showVersion(data.versions.length - 1);
+            renderRebar();
+            renderZones();
+            renderCarbonVersions();
+            renderLogs();
+        }
+
+        function downloadQuantities() {
+            if (!uploaded) return;
+            const cell = s => /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+            const body = uploaded.lines.map(l => [l.category, l.level, l.type, l.count, r2(l.volume), l.area ? r2(l.area) : '', l.length ? r2(l.length) : ''].map(x => cell(String(x))).join(','));
+            const csv = '﻿' + ['計量類型,樓層,類型,個數,體積 (M3),面積 (M2),長度 (M)', ...body].join('\r\n') + '\r\n';
+            const a = document.createElement('a');
+            a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+            a.download = 'quantities.csv';
+            a.click();
+            URL.revokeObjectURL(a.href);
+        }
+
+
+        // ---------- 計算成果與分區：每一列明細 × 單價，依樓層或構件類別加總 ----------
+        const OUTPUTS = [
+            { key: 'concrete', label: '混凝土', icon: 'fa-cube', color: 'text-cyan-400' },
+            { key: 'rebar', label: '鋼筋', icon: 'fa-grip-lines', color: 'text-orange-400' },
+            { key: 'formwork', label: '模板', icon: 'fa-border-all', color: 'text-sky-400' },
+            { key: 'brick', label: '磚（含耗材）', icon: 'fa-cubes-stacked', color: 'text-rose-400' },
+            { key: 'greening', label: '綠化', icon: 'fa-seedling', color: 'text-lime-400' },
+            { key: 'solar', label: '太陽能', icon: 'fa-solar-panel', color: 'text-yellow-300' },
+            { key: 'carbon', label: '碳排放', icon: 'fa-leaf', color: 'text-emerald-400' },
+        ];
+        const OUTPUTS_KEY = 'bim-outputs';
+        const ZONE_GROUP_KEY = 'bim-zone-group';
+        let zoneLines = null, zoneCalc = null, zoneRates = null;
+
+        async function loadRates() {
+            try { zoneRates = await (await fetch('data/rates.json', { cache: 'no-store' })).json(); } catch { zoneRates = null; }
+        }
+
+        // 模板、紅磚單價 = rates.json 基準價 × 主計總處指數（最新月 ÷ 基準月）；沒有指數時不調整
+        function rateIndex(kind) {
+            const e = zoneCalc?.extra_index?.[kind], base = zoneRates?.[kind]?.base_period;
+            if (!e?.series || !base) return { ratio: 1 };
+            const latest = Object.keys(e.series).sort().pop();
+            const b = e.series[base];
+            return b ? { ratio: e.series[latest] / b, name: e.name, base, latest, from: b, to: e.series[latest] } : { ratio: 1, name: e.name, missingBase: true };
+        }
+
+        const FOUNDATION_LEVEL = /筏基|基礎|基腳|foundation|footing/i;
+        const GROUND_BEAM_LEVEL = /^(1F|1FL|FL1|1樓|GL)$/i;
+        // 模板面積（m²）：梁、柱用類型尺寸推算，板、牆有面積欄就直接用；都沒有時用經驗值（est）
+        function formworkOf(key, l, fw) {
+            const v = toNumber(l.volume), area = toNumber(l.area), len = toNumber(l.length);
+            const d = parseDims(key, l.type)?.dims?.map(x => x / 100);
+            const est = () => ({ m2: v * (fw.fallback_ratio[key] || 0), est: true });
+            if (key === 'beams') {
+                if (!d || d.length < 2) return est();
+                const [b, h] = d;
+                const L = len || v / (b * h);
+                return { m2: L * (b + 2 * Math.max(h - fw.slab_thickness_cm / 100, 0)), est: false };
+            }
+            if (key === 'columns') {
+                if (d && d.length >= 2) return { m2: (len || v / (d[0] * d[1])) * 2 * (d[0] + d[1]), est: false };
+                if (len && v) return { m2: len * 4 * Math.sqrt(v / len), est: false };   // 有總高度沒尺寸：當方柱
+                return est();
+            }
+            if (key === 'floors') {
+                // 筏基、基礎版直接打在土上，底面不用模板，只算四周側模（每塊當正方形：4 × √面積 × 厚度）
+                if (FOUNDATION_LEVEL.test(l.level || '')) {
+                    const n = Math.max(toNumber(l.count), 1), a = area || (d ? v / d[0] : 0);
+                    if (a) return { m2: 4 * Math.sqrt(a / n) * n * (v / a), est: !area };
+                }
+                if (area) return { m2: area, est: false };
+                return d ? { m2: v / d[0], est: false } : est();
+            }
+            if (key === 'walls') {
+                if (area) return { m2: area * 2, est: false };     // 兩面都要模板
+                return d ? { m2: 2 * v / d[0], est: false } : est();
+            }
+            return { m2: 0, est: false };
+        }
+
+        // 磚牆：面積 × 每 m² 用磚數、砂漿（依牆厚分 1/2B、1B）＋ 損耗，再加砌磚工資
+        function brickOf(l, br) {
+            const t = parseDims('walls', l.type)?.dims?.[0];
+            const area = toNumber(l.area) || (t && toNumber(l.volume) ? toNumber(l.volume) / (t / 100) : 0);
+            const spec = t && t >= br.full_from_cm ? br.full : br.half;
+            const pieces = area * spec.pieces * (1 + br.loss_rate);
+            const mortar = area * spec.mortar_m3 * (1 + br.loss_rate);
+            const kg = pieces * (br.carbon?.per_piece || 0) + mortar * (br.carbon?.mortar_per_m3 || 0);
+            const cost = spec.price_m2 ? area * spec.price_m2 * (br.ratio || 1)   // 工程會「砌紅磚」連工帶料每 m² 單價
+                : (pieces * br.brick_price + mortar * br.mortar_price + area * (br.labor_per_m2 || 0)) * (br.ratio || 1);
+            return { m2: area, pieces, mortar, kg, cost, assumedHalf: !t };
+        }
+
+        // 綠化：面積 × 依類型名稱對到的單價（rates.json greening.items，依關鍵字比對）
+        function greeningOf(l, gr) {
+            const area = toNumber(l.area);
+            const text = `${l.type || ''} ${l.spec || ''}`;
+            const item = gr.items.find(it => it.keywords.some(k => text.includes(k))) || gr.items.find(it => it.key === gr.default);
+            return { m2: area, cost: area * item.price, item };
+        }
+
+        // 太陽能：片數 × 每片瓦數 → kWp × 建置單價；年發電 = kWp × 每 kWp 年發電量
+        function solarOf(l, so) {
+            const n = toNumber(l.count), w = +(String(l.type || '').match(/(\d{3})\s*W/i)?.[1] || so.panel_w);
+            const kwp = n * w / 1000, kwh = kwp * so.kwh_per_kwp;
+            return { n, kwp, kwh, cost: kwp * so.cost_per_kwp, income: kwh * so.fit, co2: kwh * so.grid_ef / 1000 };
+        }
+
+        function readOutputs() {
+            const defaults = { concrete: true, rebar: true, carbon: true, formwork: true, brick: true, greening: true, solar: true };
+            try { const v = JSON.parse(localStorage.getItem(OUTPUTS_KEY) || 'null'); if (v) return { ...defaults, ...v }; } catch {}
+            return defaults;
+        }
+        function saveLocal(key, v) { try { localStorage.setItem(key, typeof v === 'string' ? v : JSON.stringify(v)); } catch {} }
+
+        // 選手大樓的正式資料只有各類別合計，分區要讀 data/quantities.csv 的逐列明細
+        async function loadBuiltinLines(calc) {
+            try {
+                const res = await fetch('data/quantities.csv', { cache: 'no-store' });
+                if (!res.ok) return null;
+                const file = new File([await res.arrayBuffer()], 'quantities.csv');
+                const sh = (await readSheets(file))[0];
+                return parseQuantities(sheetToTable(sh.rows, detectHeader(sh.rows)), calc.grades || {}).lines;
+            } catch { return null; }
+        }
+
+        // 樓層排序依施工順序：筏基／基礎 → 地下室 → 1F、2F… → 屋頂
+        const levelSort = (a, b) => {
+            const n = x => {
+                if (FOUNDATION_LEVEL.test(String(x))) return -1000;
+                const m = String(x).match(/B(\d+)|(\d+)|R/i); return !m ? 999 : m[1] ? -m[1] : m[2] ? +m[2] : 500;
+            };
+            return n(a) - n(b) || String(a).localeCompare(String(b));
+        };
+
+        function computeZones(lines, calc, group) {
+            const rb = data.rebar_official || data.rebar;
+            const cf = data.carbon_factors || {};
+            const groups = {};
+            const ord = k => (k === 'bricks' ? 9 : k === 'greening' ? 10 : k === 'solar' ? 11 : ORDER.indexOf(k));
+            let missingRatio = false, fwEst = false, brickHalf = false;
+            for (const l of lines) {
+                const key = classify(l.category);
+                if (!key) continue;
+                let level0 = String(l.level || '').trim() || '未分區';
+                // 1F 的梁是地梁（筏基的一部分），階段圖與依樓層分區表都歸到「基礎」，兩邊數字才一致
+                if ((group === 'stage' || group === 'level' || group === 'level-category') && key === 'beams' && GROUND_BEAM_LEVEL.test(level0)) level0 = '基礎';
+                const groupOf = () => {
+                    const label = group === 'all' ? '整棟' : group === 'level' || group === 'stage' ? level0
+                        : group === 'category' ? KEY_LABEL[key] : `${level0}｜${KEY_LABEL[key]}`;
+                    const sortKey = group === 'category' ? ord(key) : group === 'level-category' ? [level0, ord(key)] : level0;
+                    return groups[label] ??= { label, sortKey, volume: 0, concrete: 0, rebarT: 0, rebarCost: 0, carbon: 0, concreteC: 0, rebarC: 0, fwC: 0, brickC: 0, fwM2: 0, fwCost: 0, brickM2: 0, brickPcs: 0, brickCost: 0, greenM2: 0, greenCost: 0, pvN: 0, pvKwp: 0, pvKwh: 0, pvCost: 0, pvIncome: 0, pvCo2: 0 };
+                };
+                if (key === 'solar') {
+                    if (!zoneRates?.solar) continue;
+                    const q = solarOf(l, zoneRates.solar), g = groupOf();
+                    g.pvN += q.n; g.pvKwp += q.kwp; g.pvKwh += q.kwh; g.pvCost += q.cost; g.pvIncome += q.income; g.pvCo2 += q.co2;
+                    continue;
+                }
+                if (key === 'greening') {
+                    if (!zoneRates?.greening) continue;
+                    const gq = greeningOf(l, zoneRates.greening), g = groupOf();
+                    g.greenM2 += gq.m2; g.greenCost += gq.cost;
+                    continue;
+                }
+                if (key === 'bricks') {
+                    if (!zoneRates) continue;
+                    const b = brickOf(l, { ...zoneRates.brick, ratio: rateIndex('brick').ratio });
+                    const g = groupOf();
+                    g.brickM2 += b.m2; g.brickPcs += b.pieces; g.brickCost += b.cost; g.brickC += b.kg / 1000;
+                    if (b.assumedHalf && b.m2) brickHalf = true;
+                    continue;
+                }
+                const grade = parseGrade(l.spec) || String(calc.grades?.[key] ?? '280');
+                const volume = toNumber(l.volume);
+                const ratio = calc.rebar_ratios?.[key]?.[l.type];
+                if (rb && l.type && ratio == null && Object.keys(calc.rebar_ratios?.[key] || {}).length) missingRatio = true;
+                const rebarT = rb && ratio ? volume * ratio / 1000 * (1 + rb.loss_rate) : 0;
+                const g = groupOf();
+                if (zoneRates) {
+                    const f = formworkOf(key, l, zoneRates.formwork);
+                    g.fwM2 += f.m2; g.fwCost += f.m2 * zoneRates.formwork.price * rateIndex('formwork').ratio;
+                    g.fwC += f.m2 * (zoneRates.formwork.carbon?.per_m2 || 0) / 1000;
+                    if (f.est && f.m2) fwEst = true;
+                }
+                g.volume += volume;
+                g.concrete += volume * priceFor({ grade }, data.prices);
+                g.rebarT += rebarT;
+                g.rebarCost += rb ? rebarT * rb.price : 0;
+                g.concreteC += volume * ((cf[grade] ?? cf['280'])?.factor || 0) / 1000;
+                g.rebarC += rb?.carbon ? rebarT * rb.carbon.factor : 0;
+                g.carbon = g.concreteC + g.rebarC;
+            }
+            const rows = Object.values(groups).sort((a, b) => {
+                if (group === 'category') return a.sortKey - b.sortKey;
+                if (group === 'level-category') return levelSort(a.sortKey[0], b.sortKey[0]) || a.sortKey[1] - b.sortKey[1];
+                return levelSort(a.sortKey, b.sortKey);
+            });
+            return { rows, missingRatio, fwEst, brickHalf, hasRebar: !!rb && lines.some(l => l.type), hasBrick: rows.some(r => r.brickM2 > 0), hasGreen: rows.some(r => r.greenM2 > 0), hasSolar: rows.some(r => r.pvN > 0) };
+        }
+
+        // ---------- 階段成本 / 版本比較（上方圖表二選一） ----------
+        const TREND_KEY = 'bim-trend';
+        const STAGE_PARTS = [
+            { key: 'concrete', label: '混凝土', field: 'concrete', color: 'rgba(6, 182, 212, 0.7)' },
+            { key: 'rebar', label: '鋼筋', field: 'rebarCost', color: 'rgba(249, 115, 22, 0.7)' },
+            { key: 'formwork', label: '模板', field: 'fwCost', color: 'rgba(56, 189, 248, 0.55)' },
+            { key: 'brick', label: '磚', field: 'brickCost', color: 'rgba(244, 63, 94, 0.6)' },
+            { key: 'greening', label: '綠化', field: 'greenCost', color: 'rgba(132, 204, 22, 0.65)' },
+            { key: 'solar', label: '太陽能', field: 'pvCost', color: 'rgba(250, 204, 21, 0.7)' },
+        ];
+        const trendMode = () => { try { return localStorage.getItem(TREND_KEY) === 'version' ? 'version' : 'stage'; } catch { return 'stage'; } };
+        let stageInfo = null;
+
+        function renderTrend() {
+            const mode = trendMode();
+            document.querySelectorAll('#trend-tabs [data-trend]').forEach(b => {
+                const on = b.dataset.trend === mode;
+                b.className = 'px-2.5 py-1 rounded transition ' + (on ? 'bg-emerald-600 text-white' : 'text-slate-400 hover:text-white');
+            });
+            document.getElementById('stage-box').classList.toggle('hidden', mode !== 'stage');
+            document.getElementById('version-box').classList.toggle('hidden', mode !== 'version');
+            const set = (id, v) => { document.getElementById(id).innerHTML = v; };
+            const sw = (color, label) => `<span class="flex items-center"><span class="w-3 h-3 rounded mr-1.5" style="background:${color}"></span>${label}</span>`;
+            if (mode === 'version') {
+                document.getElementById('trend-icon').className = 'fa-solid fa-chart-column mr-2 text-emerald-400';
+                set('trend-title', '跨版本算量與混凝土成本比較');
+                set('trend-desc', '同一棟有兩個以上方案或改版時使用；各版本皆以最新單價計算，只算混凝土');
+                set('trend-axis-left', '體積 (m³)'); set('trend-axis-right', '混凝土金額 (萬元)');
+                set('trend-legend', sw('#06b6d4', '混凝土體積 (m³)') + sw('#f59e0b', '混凝土造價 (NT$)'));
+                set('trend-hint', '<i class="fa-solid fa-circle-info mr-1"></i>點版本按鈕切換明細');
+                return;
+            }
+            document.getElementById('trend-icon').className = 'fa-solid fa-stairs mr-2 text-emerald-400';
+            set('trend-title', '階段成本（依施工順序：基礎（含 1F 地梁）→ 各樓層 → 屋頂）');
+            set('trend-desc', `${stageInfo?.version ? `目前模型 ${stageInfo.version} ` : ''}每一階段的成本與累計；項目依下方「計算成果與分區」的勾選`);
+            set('trend-axis-left', '各階段成本 (萬元)'); set('trend-axis-right', '累計成本 (萬元)');
+            set('trend-legend', (stageInfo?.parts || []).map(p => sw(p.color, p.label)).join('') + (stageInfo?.parts?.length ? sw('#f59e0b', '累計') : ''));
+            set('trend-hint', stageInfo?.total ? `合計 ${nt(stageInfo.total)}` : '');
+        }
+
+        function renderStageChart(rows, show = {}, version) {
+            const empty = document.getElementById('stage-empty');
+            const parts = rows ? STAGE_PARTS.filter(p => show[p.key]) : [];
+            const usable = !!(rows && rows.length && parts.length && !(rows.length === 1 && rows[0].label === '未分區'));
+            stageInfo = usable ? { parts, version, total: rows.reduce((t, r) => t + parts.reduce((s, p) => s + r[p.field], 0), 0) } : { parts: [], version };
+            if (stageChart) { stageChart.destroy(); stageChart = null; }
+            empty.classList.toggle('hidden', usable);
+            if (!usable) {
+                empty.innerText = !rows ? '這個模型沒有逐列明細，無法分階段。'
+                    : !parts.length ? '下方「計算成果與分區」沒有勾選任何成本項目。'
+                    : '檔案沒有樓層資料，無法分階段（Revit 明細表加上「基準樓層」或「參考樓層」欄即可）。';
+                renderTrend();
+                return;
+            }
+            let acc = 0;
+            const cumulative = rows.map(r => (acc += parts.reduce((s, p) => s + r[p.field], 0)));
+            stageChart = new Chart(document.getElementById('stageChart'), {
+                type: 'bar',
+                data: {
+                    labels: rows.map(r => r.label),
+                    datasets: [
+                        ...parts.map(p => ({ label: p.label, data: rows.map(r => r[p.field]), backgroundColor: p.color, stack: 's', yAxisID: 'y', order: 1 })),
+                        // order 較小的畫在上層，折線才不會被長條蓋住
+                        { label: '累計', data: cumulative, type: 'line', borderColor: '#f59e0b', backgroundColor: '#f59e0b', borderWidth: 2, pointRadius: 4, yAxisID: 'y1', order: 0 },
+                    ]
+                },
+                options: {
+                    responsive: true, maintainAspectRatio: false,
+                    scales: {
+                        x: { stacked: true, grid: { color: '#1f2937' } },
+                        y: { stacked: true, position: 'left', grid: { color: '#1f2937' }, ticks: { color: '#06b6d4', callback: v => (v / 10000).toLocaleString() } },
+                        y1: { position: 'right', beginAtZero: true, grid: { drawOnChartArea: false }, ticks: { color: '#f59e0b', callback: v => (v / 10000).toLocaleString() } }
+                    },
+                    plugins: {
+                        legend: { display: false },
+                        tooltip: { callbacks: {
+                            label: c => ` ${c.dataset.label}: ${nt(c.raw)}`,
+                            footer: items => { const i = items[0].dataIndex; return `本階段合計 ${nt(cumulative[i] - (i ? cumulative[i - 1] : 0))}`; } } }
+                    }
+                }
+            });
+            renderTrend();
+        }
+
+        function renderZones() {
+            const box = document.getElementById('zone-section');
+            const outputs = readOutputs();
+            document.body.classList.toggle('hide-out-rebar', !outputs.rebar);
+            document.body.classList.toggle('hide-out-carbon', !outputs.carbon);
+            if (!zoneLines || !zoneLines.length || !zoneCalc) { box.classList.add('hidden'); zoneExtra = null; renderCostKpi(); renderStageChart(null); return; }
+            box.classList.remove('hidden');
+
+            document.getElementById('zone-outputs').innerHTML = OUTPUTS.map(o => o.soon
+                ? `<span class="px-2.5 py-1 rounded-lg border border-dark-border text-slate-600" title="第 3 階段加入"><i class="fa-regular fa-square mr-1"></i>${o.label}（即將推出）</span>`
+                : `<label class="cursor-pointer px-2.5 py-1 rounded-lg border ${outputs[o.key] ? 'border-cyan-700 bg-cyan-950/40 text-white' : 'border-dark-border text-slate-400'}">
+                    <input type="checkbox" data-out="${o.key}" class="mr-1 align-middle" ${outputs[o.key] ? 'checked' : ''}><i class="fa-solid ${o.icon} ${o.color} mr-1"></i>${o.label}</label>`).join('');
+
+            const groupSel = document.getElementById('zone-group');
+            let group = 'level';
+            try { group = localStorage.getItem(ZONE_GROUP_KEY) || 'level'; } catch {}
+            groupSel.value = group;
+
+            const { rows, missingRatio, fwEst, brickHalf, hasRebar, hasBrick, hasGreen, hasSolar } = computeZones(zoneLines, zoneCalc, group);
+            const showRebar = outputs.rebar && hasRebar;
+            const showFw = outputs.formwork && !!zoneRates;
+            const showBrick = outputs.brick && !!zoneRates && hasBrick;
+            const showGreen = outputs.greening && !!zoneRates?.greening && hasGreen;
+            const showSolar = outputs.solar && !!zoneRates?.solar && hasSolar;
+            const num = (n, d = 0) => n.toLocaleString('en-US', { maximumFractionDigits: d });
+            const subtotal = r => (outputs.concrete ? r.concrete : 0) + (showRebar ? r.rebarCost : 0) + (showFw ? r.fwCost : 0) + (showBrick ? r.brickCost : 0) + (showGreen ? r.greenCost : 0) + (showSolar ? r.pvCost : 0);
+            const cols = [
+                { h: '分區', cls: 'text-white font-medium', v: r => esc(r.label) },
+                { h: '體積 m³', right: true, cls: 'text-cyan-400', v: r => r.volume.toLocaleString('en-US', { maximumFractionDigits: 2 }) },
+                outputs.concrete && { h: '混凝土 元', right: true, v: r => num(r.concrete) },
+                showRebar && { h: '鋼筋 t', right: true, cls: 'text-orange-400', v: r => r.rebarT.toFixed(1) },
+                showRebar && { h: '鋼筋 元', right: true, v: r => num(r.rebarCost) },
+                showFw && { h: '模板 m²', right: true, cls: 'text-sky-400', v: r => num(r.fwM2) },
+                showFw && { h: '模板 元', right: true, v: r => num(r.fwCost) },
+                showBrick && { h: '磚牆 m²', right: true, cls: 'text-rose-400', v: r => num(r.brickM2, 1) },
+                showBrick && { h: '紅磚 塊', right: true, cls: 'text-rose-400', v: r => num(r.brickPcs) },
+                showBrick && { h: '磚牆 元', right: true, v: r => num(r.brickCost) },
+                showGreen && { h: '綠化 m²', right: true, cls: 'text-lime-400', v: r => num(r.greenM2, 1) },
+                showGreen && { h: '綠化 元', right: true, v: r => num(r.greenCost) },
+                showSolar && { h: '光電板', right: true, cls: 'text-yellow-300', v: r => num(r.pvN) },
+                showSolar && { h: '太陽能 元', right: true, v: r => num(r.pvCost) },
+                (outputs.concrete || showRebar || showFw || showBrick || showGreen || showSolar) && { h: '小計 元', right: true, cls: 'text-amber-300 font-semibold', v: r => num(subtotal(r)) },
+                // 碳排：勾「碳排放」就把四種材料分開列，最後加總（不受上面成本勾選影響）
+                ...(outputs.carbon ? [
+                    { h: '混凝土 tCO₂e', right: true, cls: 'text-emerald-400', v: r => r.concreteC.toFixed(1) },
+                    hasRebar && { h: '鋼筋 tCO₂e', right: true, cls: 'text-emerald-400', v: r => r.rebarC.toFixed(1) },
+                    zoneRates && { h: '模板 tCO₂e', right: true, cls: 'text-emerald-400', v: r => r.fwC.toFixed(1) },
+                    zoneRates && hasBrick && { h: '磚 tCO₂e', right: true, cls: 'text-emerald-400', v: r => r.brickC.toFixed(1) },
+                    showSolar && { h: '光電年減碳 t', right: true, cls: 'text-yellow-300', v: r => r.pvCo2.toFixed(1) },
+                    { h: '碳排合計', right: true, cls: 'text-emerald-300 font-semibold', v: r => (r.concreteC + (hasRebar ? r.rebarC : 0) + (zoneRates ? r.fwC : 0) + (hasBrick ? r.brickC : 0)).toFixed(1) },
+                ] : []),
+            ].filter(Boolean);
+            const td = (c, x) => `<td class="p-2.5 whitespace-nowrap ${c.right ? 'text-right font-mono' : ''} ${c.cls || ''}">${c.v(x)}</td>`;
+            document.getElementById('zone-head').innerHTML = `<tr>${cols.map(c => `<th class="p-2.5 whitespace-nowrap ${c.right ? 'text-right' : ''}">${c.h}</th>`).join('')}</tr>`;
+            document.getElementById('zone-body').innerHTML = rows.map(r => `<tr class="hover:bg-dark-hover transition">${cols.map(c => td(c, r)).join('')}</tr>`).join('');
+            const SUM_KEYS = ['volume', 'concrete', 'rebarT', 'rebarCost', 'carbon', 'concreteC', 'rebarC', 'fwC', 'brickC', 'fwM2', 'fwCost', 'brickM2', 'brickPcs', 'brickCost', 'greenM2', 'greenCost', 'pvN', 'pvKwp', 'pvKwh', 'pvCost', 'pvIncome', 'pvCo2'];
+            const total = rows.reduce((t, r) => { for (const k of SUM_KEYS) t[k] += r[k]; return t; },
+                { label: '合計', ...Object.fromEntries(SUM_KEYS.map(k => [k, 0])) });
+            zoneExtra = { concrete: outputs.concrete ? total.concrete : undefined, formwork: showFw ? total.fwCost : 0, brick: showBrick ? total.brickCost : 0, greening: showGreen ? total.greenCost : 0, rebarCost: showRebar ? total.rebarCost : 0, solar: showSolar ? total.pvCost : 0,
+                fwM2: total.fwM2, fwC: zoneRates ? total.fwC : 0, brickPcs: total.brickPcs, brickM2: total.brickM2, brickC: zoneRates ? total.brickC : 0 };
+            renderCostKpi();
+            renderPriceTrend();
+            document.getElementById('zone-foot').innerHTML = rows.length > 1 ? `<tr>${cols.map(c => td(c, total)).join('')}</tr>` : '';
+
+            const latest = data.versions[data.versions.length - 1];
+            document.getElementById('zone-model').innerText = `以目前模型 ${latest.version} 計算。`;
+            renderStageChart(computeZones(zoneLines, zoneCalc, 'stage').rows,
+                { concrete: outputs.concrete, rebar: showRebar, formwork: showFw, brick: showBrick, greening: showGreen, solar: showSolar }, latest.version);
+            const notes = [];
+            if (!zoneRates && (outputs.formwork || outputs.brick)) notes.push('讀不到 data/rates.json，模板與磚無法計算。');
+            if (group.startsWith('level') && zoneLines.some(l => classify(l.category) === 'beams' && GROUND_BEAM_LEVEL.test(String(l.level || '').trim()))) notes.push('「基礎」含 1F 地梁（筏基的一部分），與上方階段成本圖相同。');
+            if (group.startsWith('level') && rows.some(r => r.label.startsWith('未分區'))) notes.push('「未分區」是檔案裡沒有樓層／位置資料的構件；Takeoff 匯出時可在計量套件加上「位置」或「樓層」。');
+            if (showRebar && missingRatio) notes.push('有類型對不到鋼筋比，該部分鋼筋以 0 計（可按「調整欄位對照」補上）。');
+            if (outputs.rebar && !hasRebar) notes.push('這個檔案沒有類型欄，算不了鋼筋。');
+            if (showFw) notes.push(`模板：梁 = 長度 ×（底寬 ＋ 2 × (梁深 − 板厚 ${zoneRates.formwork.slab_thickness_cm} cm)），長度 = 體積 ÷ 斷面；柱 = 周長 × 高度；板 = 底面積（筏基只算四周側模）；RC 牆 = 兩面面積。${zoneRates.formwork.price_note}。`
+                + (fwEst ? `部分構件沒有類型尺寸或面積，以經驗值估算（${Object.entries(zoneRates.formwork.fallback_ratio).map(([k, v]) => `${KEY_LABEL[k]} ${v}`).join('、')} m²/m³）。` : ''));
+            if (showBrick) notes.push(`磚牆：成本 = 牆面積 × 每 m² 單價（12 cm 以下 1/2B、${zoneRates.brick.full_from_cm} cm 以上 1B）；碳排用 1/2B 每 m² ${zoneRates.brick.half.pieces} 塊、砂漿 ${zoneRates.brick.half.mortar_m3} m³，1B 每 m² ${zoneRates.brick.full.pieces} 塊、砂漿 ${zoneRates.brick.full.mortar_m3} m³。${zoneRates.brick.price_note}。`
+                + (brickHalf ? '類型讀不出牆厚的磚牆以 1/2B 計。' : ''));
+            if (showGreen) notes.push(`綠化：模型景觀面積 × 單價（${zoneRates.greening.items.map(it => `${it.label} ${nt(it.price)}/m²`).join('、')}）。${zoneRates.greening.price_note}。`);
+            if (showSolar) notes.push(`太陽能：${num(total.pvN)} 片、${num(total.pvKwp, 1)} kWp，一年約發 ${num(total.pvKwh)} 度、售電 ${nt(total.pvIncome)}、減碳 ${total.pvCo2.toFixed(1)} t，約 ${(total.pvCost / total.pvIncome).toFixed(0)} 年回收。${zoneRates.solar.price_note}。資料來源：${zoneRates.solar.price_sources.join('；')}。`);
+            if (outputs.brick && zoneRates && !hasBrick) notes.push('這個檔案沒有磚牆（類別名稱含「磚」）。');
+            const idxNote = (kind, label, unitPrice, unit) => {
+                const r = rateIndex(kind);
+                return r.from ? `${label}依主計總處「${r.name}」指數調整（${r.base} ${r.from} → ${r.latest} ${r.to}），目前 NT$ ${(unitPrice * r.ratio).toLocaleString('en-US', { maximumFractionDigits: 1 })} / ${unit}`
+                    : `${label}單價未依指數調整（${r.missingBase ? '指數沒有基準月份' : '尚無指數資料'}）`;
+            };
+            if (showFw || showBrick) notes.push([showFw && idxNote('formwork', '模板', zoneRates.formwork.price, 'm²'), showBrick && idxNote('brick', '砌紅磚 1/2B', zoneRates.brick.half.price_m2 || zoneRates.brick.brick_price, zoneRates.brick.half.price_m2 ? 'm²' : '塊')].filter(Boolean).join('；')
+                + '。基準價見 data/rates.json。');
+            notes.push(`碳排分列混凝土、鋼筋、模板、磚再加總，係數採建研所 LEBR 2025 年版（模板、磚的碳排不受上面成本勾選影響）；單價、鋼筋比與下方各區相同。`);
+            document.getElementById('zone-note').innerText = notes.join(' ');
+        }
+
+        function setupZones() {
+            document.getElementById('trend-tabs').addEventListener('click', e => {
+                const m = e.target.closest('[data-trend]')?.dataset.trend;
+                if (!m) return;
+                saveLocal(TREND_KEY, m);
+                renderTrend();
+                if (m === 'version') versionTrendChart?.resize();
+                else stageChart?.resize();
+            });
+            document.getElementById('zone-outputs').addEventListener('change', e => {
+                const k = e.target.dataset.out;
+                if (!k) return;
+                const o = readOutputs();
+                o[k] = e.target.checked;
+                saveLocal(OUTPUTS_KEY, o);
+                renderZones();
+            });
+            document.getElementById('zone-group').addEventListener('change', e => { saveLocal(ZONE_GROUP_KEY, e.target.value); renderZones(); });
+        }
+
+        function setupUpload() {
+            const input = document.getElementById('upload-input');
+            const drop = document.getElementById('upload-drop');
+            input.addEventListener('change', () => { if (input.files.length) handleUpload(bundleFiles(input.files)); input.value = ''; });
+            drop.addEventListener('dragover', e => { e.preventDefault(); drop.classList.add('border-emerald-500'); });
+            drop.addEventListener('dragleave', () => drop.classList.remove('border-emerald-500'));
+            drop.addEventListener('drop', e => {
+                e.preventDefault();
+                drop.classList.remove('border-emerald-500');
+                if (e.dataTransfer.files.length) handleUpload(bundleFiles(e.dataTransfer.files));
+            });
+            document.getElementById('upload-download').addEventListener('click', downloadQuantities);
+            document.getElementById('upload-remap').addEventListener('click', () => lastUploadFile && handleUpload(lastUploadFile, { force: true }));
+            document.getElementById('upload-github').href = REPO_URL + '/upload/main/data';
+        }
+
+        init();
+    </script>
+</body>
+</html>

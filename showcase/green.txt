@@ -1,0 +1,2 @@
+# 基地周邊綠地、球場、水域（OpenStreetMap，© OpenStreetMap 貢獻者，ODbL）
+# 格式：類別|x y x y ...（多邊形，校園座標，原點為校園中心，x 東、y 南，公尺）
